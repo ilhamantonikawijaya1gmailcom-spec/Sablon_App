@@ -13,6 +13,12 @@ function RootLayoutNav() {
   const segments = useSegments();
   const router = useRouter();
   const handledResponseId = useRef<string | null>(null);
+  const pendingPayload = useRef<Record<string, unknown> | null>(null);
+  const userRef = useRef(user);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -33,8 +39,13 @@ function RootLayoutNav() {
     const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
       const { identifier, content } = response.notification.request;
       handledResponseId.current = identifier;
-      routeToNotificationScreen(content.data, router);
       Notifications.clearLastNotificationResponse();
+      // Belum login? tunda perutean sampai sesi siap agar tujuan tidak hilang tertimpa ke halaman login.
+      if (!userRef.current) {
+        pendingPayload.current = content.data ?? {};
+        return;
+      }
+      routeToNotificationScreen(content.data, router);
     });
     return () => {
       receivedSub.remove();
@@ -42,16 +53,22 @@ function RootLayoutNav() {
     };
   }, [router]);
 
-  // Cold start: aplikasi dibuka dari notifikasi yang diketuk saat app mati.
+  // Perutean setelah sesi siap: payload tertunda (tap saat belum login) atau cold start (app mati).
   useEffect(() => {
     if (Platform.OS === 'web' || isLoading || !user) return;
+    if (pendingPayload.current) {
+      const data = pendingPayload.current;
+      pendingPayload.current = null;
+      routeToNotificationScreen(data, router);
+      return;
+    }
     const last = Notifications.getLastNotificationResponse();
     if (!last) return;
     const { identifier, content } = last.notification.request;
     if (handledResponseId.current === identifier) return;
     handledResponseId.current = identifier;
-    routeToNotificationScreen(content.data, router);
     Notifications.clearLastNotificationResponse();
+    routeToNotificationScreen(content.data, router);
   }, [isLoading, user, router]);
 
   if (isLoading) {
@@ -85,12 +102,11 @@ function RootLayoutNav() {
         <Stack.Screen name="orders/index" options={{ title: 'Pesanan Saya' }} />
         <Stack.Screen name="orders/[id]" options={{ title: 'Detail Pesanan' }} />
         <Stack.Screen name="admin" options={{ title: 'Admin' }} />
-        <Stack.Screen name="notifications" options={{ title: 'Notifikasi' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Pengaturan Notifikasi' }} />
         <Stack.Screen name="inspirasi/index" options={{ title: 'Inspirasi Kaos' }} />
         <Stack.Screen name="inspirasi/[id]" options={{ title: 'Detail Inspirasi' }} />
         {/* Route group (info) tidak muncul di URL: tetap /bantuan. Dibuka sebagai modal, header diatur layout bantuan sendiri. */}
         <Stack.Screen name="(info)/bantuan" options={{ presentation: 'modal', headerShown: false }} />
-        <Stack.Screen name="(info)/cabang" options={{ presentation: 'modal', headerShown: false }} />
       </Stack>
     </>
   );

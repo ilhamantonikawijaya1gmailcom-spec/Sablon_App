@@ -7,6 +7,7 @@ import Btn from '@/components/Btn';
 import MockupViewer from '@/components/MockupViewer';
 import { useDraft } from '@/context/DraftContext';
 import { findTemplate } from '@/data/shirtTemplates';
+import { notifyNewOrder } from '@/services/orderNotifications';
 import { createOrder } from '@/services/orderStorage';
 import { C, s } from '@/utils/theme';
 
@@ -41,6 +42,8 @@ export default function OrderConfirmationScreen() {
       });
       // getar sukses
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      // notifikasi lokal instan ke pelanggan (hanya dikirim bila izin notifikasi sudah aktif)
+      notifyNewOrder(order.id).catch(() => {});
       reset();
       router.replace({ pathname: '/order-success', params: { id: order.id } });
     } catch {

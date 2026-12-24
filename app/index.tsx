@@ -63,9 +63,6 @@ export default function HomeScreen() {
       <Link href="/bantuan" asChild>
         <Btn title="Bantuan" ghost />
       </Link>
-      <Link href="/cabang" asChild>
-        <Btn title="Cabang" ghost />
-      </Link>
 
       <View style={{ marginTop: 32, alignItems: 'center' }}>
         <Btn title="Admin" ghost small onPress={() => router.push('/admin')} />

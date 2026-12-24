@@ -33,6 +33,17 @@
         }
       ]
     ],
-    "scheme": "sablonapp"
+    "scheme": "sablonapp",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "bf34b7f5-2a20-4d23-b90f-58baf844bca5"
+      }
+    },
+    "owner": "ilhamantonika"
   }
 }

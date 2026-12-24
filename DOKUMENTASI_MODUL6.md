@@ -6,30 +6,34 @@ Rubrik penilaian Modul 6 (bagian Tugas Pekan Demo = 70%):
 | Kriteria | Bobot | Di mana di aplikasi |
 |---|---|---|
 | Codelab 1–3 | 30% | Dikerjakan di lab sesuai PDF (tidak termasuk dokumen ini) |
-| Pemberitahuan Lokal & Terjadwal | 5% | `lib/notificationService.ts` + menu **Notifikasi** (`app/notifications.tsx`) + `app/admin.tsx` |
-| Pendaftaran Token Push | 5% | `registerForPushNotificationsAsync()` → tombol **Daftarkan & Ambil Token Push** |
-| Pengujian Pemberitahuan Push Jarak Jauh | 10% | Kartu **Uji Push Jarak Jauh** di menu Notifikasi (token + salin token + contoh payload) |
-| Penerima Pemberitahuan & Perutean Dalam Aplikasi | 15% | `app/_layout.tsx` (received listener, response listener, cold start) + `routeToNotificationScreen()` |
+| Pemberitahuan Lokal & Terjadwal | 5% | Notifikasi lokal instan: konfirmasi pesanan baru (`order-confirmation`) + fallback status pesanan; terjadwal: pengingat pengambilan harian 09.00 (`services/orderNotifications.ts`) |
+| Pendaftaran Token Push | 5% | Menu **Notifikasi** → **Aktifkan Notifikasi** (`app/notifications.tsx` → `registerForPushNotificationsAsync()`), token disimpan di perangkat + akun (Supabase `user_metadata.expo_push_token`) |
+| Pengujian Pemberitahuan Push Jarak Jauh | 10% | Token push dipakai nyata oleh Admin untuk mengirim update status via Expo Push Service (`sendRemotePushAsync`), fallback lokal; tombol **Salin Token** tetap ada untuk uji manual di `expo.dev/notifications` |
+| Penerima Pemberitahuan & Perutean Dalam Aplikasi | 15% | `app/_layout.tsx` (received listener, response listener, cold start, payload tertunda saat belum login) + `routeToNotificationScreen()` + `app/orders/[id].tsx` (pesanan tidak ditemukan) |
 | Jawab Pertanyaan | 15% | Bagian 8 di bawah |
 | Menyelesaikan Tantangan (kode langsung) | 20% | Bagian 9 di bawah |
 
 ---
 
-## 1. Fitur baru
+## 1. Fitur nyata yang memakai notifikasi
 
-1. **Menu Notifikasi (`/notifications`)** — layar demo terpusat yang berisi:
-   - **Token Push Perangkat**: tombol *Daftarkan & Ambil Token Push* untuk mengambil `ExponentPushToken[...]`, tombol *Salin Token* (`expo-clipboard`), dan status/pesan error.
-   - **Notifikasi Lokal & Terjadwal**: tombol *Kirim Notifikasi Instan*, *Jadwalkan Pengingat 10 Detik*, *Jadwalkan Pengingat Harian 08.00*, dan *Batalkan Pengingat Terjadwal*. Setiap penjadwalan menyimpan `notificationId` yang dikembalikan `scheduleNotificationAsync` dan ditampilkan di layar.
-   - **Uji Push Jarak Jauh**: panduan singkat mengirim notifikasi dari `https://expo.dev/notifications` beserta contoh payload Data JSON.
-   - **Notifikasi Terakhir Diterima (Foreground)**: menampilkan judul, isi, dan data JSON notifikasi terakhir yang masuk saat aplikasi terbuka.
-2. **Notifikasi status pesanan (integrasi alur app)** — di halaman **Admin**, setiap kali tombol *Ubah Status → ...* ditekan, aplikasi mengirim notifikasi lokal instan "Pesanan #SB-xxxx diperbarui" berisi data `{ screen: '/orders/[id]', orderId: '#SB-xxxx' }`. Mengetuk notifikasi itu langsung membuka **Detail Pesanan**.
-3. **Perutean notifikasi** — di `app/_layout.tsx` aplikasi mendengarkan:
-   - notifikasi yang masuk saat aplikasi di latar depan (`addNotificationReceivedListener`),
-   - ketukan notifikasi saat aplikasi hidup di latar belakang/depan (`addNotificationResponseReceivedListener`),
-   - ketukan notifikasi saat aplikasi mati / *cold start* (`getLastNotificationResponse()`),
-   lalu mengarahkan pengguna sesuai payload `data`.
+1. **Infrastruktur notifikasi (`lib/notificationService.ts`)** — pembungkus `expo-notifications`: handler foreground, kanal Android `default` & `orders`, cek/minta izin, pendaftaran token push, notifikasi lokal instan, pengingat harian, pembatalan per `notificationId`, remote push via Expo Push Service, perutean payload, dan store notifikasi diterima.
+2. **Konfirmasi pesanan baru (lokal instan)** — saat pelanggan menekan *Kirim Pesanan* (`app/order-confirmation.tsx`), setelah pesanan tersimpan aplikasi mengirim notifikasi lokal "Pesanan Berhasil Dibuat" berisi data `{ screen: '/orders/[id]', orderId }`. Hanya dikirim bila izin notifikasi sudah aktif (tidak memaksa prompt di tengah checkout).
+3. **Update status pesanan (remote push / lokal instan)** — di halaman **Admin**, setiap tombol *Ubah Status → ...* memanggil `notifyOrderStatusChanged()`. Jika perangkat sudah mendaftarkan token push, notifikasi dikirim sebagai **push jarak jauh** lewat `POST https://exp.host/--/api/v2/push/send` (di aplikasi nyata peran ini dipegang backend). Jika token belum ada atau pengiriman gagal, otomatis jatuh ke **notifikasi lokal instan**. Judul/isi menyesuaikan status:
+   - `design_checked` → "Desain Sudah Dicek"
+   - `printing` → "Pesanan Sedang Dicetak"
+   - `completed` → "Pesanan Selesai — Siap Diambil" (sekaligus menjadwalkan pengingat, lihat poin 4).
+4. **Pengingat pengambilan terjadwal (lokal, `DAILY`)** — saat status pesanan menjadi `completed`, `ensurePickupReminder()` menjadwalkan notifikasi harian pukul **09.00** "Pengingat Pengambilan" (`"Pesanan #SB-xxxx sudah siap diambil di outlet Sablon App."`) dengan data `{ screen: '/orders/[id]', orderId }`. `notificationId` disimpan per pesanan di AsyncStorage (`services/notificationStorage.ts`). Pengingat bisa dibatalkan:
+   - dari **Detail Pesanan** (halaman **Pengingat Pengambilan** muncul hanya saat status `completed`): *Batalkan Pengingat* bila sudah diambil, atau *Aktifkan Pengingat Pengambilan* bila ingin mengaktifkan lagi;
+   - dari menu **Notifikasi** bagian **Pengingat Pengambilan Aktif**.
+5. **Menu Notifikasi → "Pengaturan Notifikasi" (`/notifications`)** — bukan lagi ajang tombol uji acak. Isinya:
+   - status izin notifikasi + tombol **Aktifkan Notifikasi / Perbarui Token Push** (minta izin → ambil `ExponentPushToken[...]` → simpan di perangkat + `supabase.auth.updateUser({ data: { expo_push_token } })`);
+   - token perangkat (bisa disalin untuk uji manual push jarak jauh di `expo.dev/notifications`);
+   - daftar **Pengingat Pengambilan Aktif** + tombol *Batalkan*;
+   - **Notifikasi Terakhir Diterima** (informasi notifikasi terakhir yang masuk saat aplikasi terbuka).
+6. **Perutean notifikasi (foreground, background, cold start)** — payload `{ screen, orderId }` mengarahkan pengguna ke layar yang tepat; `orderId` → **Detail Pesanan**, `screen` dari whitelist → layar tersebut, selain itu → **Beranda**. Jika `orderId` tidak ditemukan di perangkat, Detail Pesanan menampilkan state **"Pesanan tidak ditemukan"** + tombol ke **Pesanan Saya** (bukan layar kosong).
 
-**Integrasi dengan modul sebelumnya:** menu Notifikasi dibuka dari tombol baru **Notifikasi** di Beranda (`app/index.tsx`), memakai komponen `Btn` dan tema `utils/theme.ts` yang sama. Perutean payload memakai route yang sudah ada (`/orders/[id]`, `/orders`, `/admin`, `/inspirasi`, `/bantuan`, `/cabang`, `/notifications`, `/`). Alur pesanan (Modul 1–3) tidak diubah; `advance()` di `app/admin.tsx` hanya ditambah pengiriman notifikasi setelah status tersimpan.
+**Integrasi dengan modul sebelumnya:** tombol **Notifikasi** ada di Beranda (`app/index.tsx`); notifikasi status dikirim dari alur Admin yang sudah ada; `order-confirmation.tsx` tetap menjalankan haptics + `createOrder` seperti Modul 5, hanya ditambah satu baris `notifyNewOrder(order.id)`. Data pesanan tetap di AsyncStorage; token akun memakai Supabase auth metadata.
 
 ---
 
@@ -38,38 +42,39 @@ Rubrik penilaian Modul 6 (bagian Tugas Pekan Demo = 70%):
 **File baru:**
 | File | Isi |
 |---|---|
-| `lib/notificationService.ts` | Semua logika `expo-notifications`: handler foreground, kanal Android, izin, token push, notifikasi lokal/terjadwal/batal, routing payload, store notifikasi diterima |
-| `app/notifications.tsx` | Layar demo **Notifikasi** (route `/notifications`) |
+| `lib/notificationService.ts` | Pembungkus `expo-notifications`: handler, kanal, izin, token push, lokal instan, remote push, harian, batal, routing payload, store notifikasi diterima |
+| `services/orderNotifications.ts` | Logika domain: `notifyNewOrder`, `notifyOrderStatusChanged`, `ensurePickupReminder`, `cancelPickupReminder`, `listPickupReminders`, konstanta jam pengingat |
+| `services/notificationStorage.ts` | AsyncStorage untuk token push perangkat + daftar pengingat per pesanan (`notificationId`) |
+| `app/notifications.tsx` | Layar **Pengaturan Notifikasi** (`/notifications`) |
 | `DOKUMENTASI_MODUL6.md` | Dokumen ini |
 
 **Diubah:**
 | File | Perubahan |
 |---|---|
-| `app/_layout.tsx` | Import service; listener notifikasi diterima + listener respons ketukan; penanganan cold start; daftar `<Stack.Screen name="notifications">` |
-| `app/index.tsx` | Tombol ghost **Notifikasi** → `/notifications` |
-| `app/admin.tsx` | Setelah `updateOrderStatus`, kirim notifikasi lokal dengan payload `{ screen: '/orders/[id]', orderId }` |
-| `package.json` | + `expo-notifications`, `expo-device`, `expo-clipboard` (via `npx expo install`) |
-| `app.json` | + plugin `expo-notifications` (`color: "#FF4D3D"`, `defaultChannel: "default"`) |
+| `app/_layout.tsx` | Listener notifikasi diterima + respons ketukan, cold start, payload tertunda saat belum login, judul screen `notifications` → "Pengaturan Notifikasi" |
+| `app/admin.tsx` | `advance()` memanggil `notifyOrderStatusChanged(o.id, next)` setelah `updateOrderStatus` |
+| `app/order-confirmation.tsx` | Setelah `createOrder`, memanggil `notifyNewOrder(order.id)` (lokal instan, fire-and-forget) |
+| `app/orders/[id].tsx` | State loading & "Pesanan tidak ditemukan"; kartu **Pengingat Pengambilan** untuk pesanan `completed` (aktifkan/batalkan) |
+| `app/index.tsx` | Tombol **Notifikasi** → `/notifications` |
+| `package.json` / `package-lock.json` | + `expo-notifications`, `expo-device`, `expo-clipboard` |
+| `app.json` | Plugin `expo-notifications` (`color: "#FF4D3D"`, `defaultChannel: "default"`); `extra.eas.projectId` + `owner` dari project Expo `@ilhamantonika/sablon-app` |
 
 ---
 
 ## 3. Penjelasan konsep (bahasa sederhana)
 
-- **Notifikasi Lokal** = dijadwalkan oleh perangkat sendiri, bekerja tanpa internet. Contoh: pengingat 10 detik, pengingat harian 08.00, notifikasi status pesanan dari halaman Admin.
-- **Notifikasi Push Jarak Jauh** = dikirim server (di sini lewat Expo Push Service / `expo.dev/notifications`) ke perangkat lewat internet. Butuh **ExponentPushToken** milik perangkat.
-- **ExponentPushToken** = "alamat" unik perangkat. Diambil dengan `getExpoPushTokenAsync({ projectId })` setelah izin diberikan. Token butuh **projectId** Expo (`expo.extra.eas.projectId` di `app.json`) dan **perangkat fisik** (`Device.isDevice`).
-- **Kanal Notifikasi (Android 8.0+)** = pengelompokan notifikasi yang mengatur suara, getar, dan prioritas. Di sini ada dua kanal dengan `AndroidImportance.MAX`: `default` (umum) dan `orders` (status pesanan & pengingat). Kanal harus dibuat **sebelum** meminta izin/token di Android 13+.
-- **Handler foreground (`setNotificationHandler`)** = mengatur apakah banner/suara tetap tampil saat aplikasi sedang terbuka. Dipasang di level modul (di luar komponen) dan memakai `shouldShowBanner` + `shouldShowList` (pengganti `shouldShowAlert` yang sudah deprecated).
-- **`notificationId`** = string unik yang dikembalikan `scheduleNotificationAsync`. Disimpan untuk membatalkan notifikasi tertentu lewat `cancelScheduledNotificationAsync(id)` (bukan membatalkan semua).
+- **Notifikasi Lokal** = dipicu perangkat sendiri, bisa 100% offline. Di app ini: konfirmasi pesanan baru, fallback update status, dan pengingat pengambilan harian.
+- **Notifikasi Push Jarak Jauh** = dikirim lewat server push (Expo Push Service → APNs/FCM) memakai **ExponentPushToken** perangkat. Di app ini: update status pesanan dari Admin dikirim sebagai remote push bila token sudah terdaftar. Karena pesanan di app ini tersimpan lokal (tanpa backend), halaman Admin yang berperan sebagai pengirim; token juga disimpan di `user_metadata.expo_push_token` Supabase sebagai representasi pendaftaran sisi akun.
+- **Kenapa remote push dulu, lalu fallback lokal?** Token = alamat perangkat untuk push. Kalau token ada, admin mengirim lewat Expo Push Service; kalau token belum ada / Expo menolak / jaringan gagal, aplikasi mengirim notifikasi lokal instan agar pelanggan tetap dapat kabar. Status pesanan sudah tersimpan sebelum notifikasi dikirim, jadi kegagalan notifikasi tidak membatalkan perubahan status.
+- **Pengingat pengambilan (`DAILY`)** = analog "misi selesai, alarm dibatalkan" dari Codelab 2: pesanan selesai → alarm pengingat harian dibuat dan `notificationId`-nya disimpan; saat pelanggan sudah mengambil pesanan → `cancelScheduledNotificationAsync(notificationId)` membatalkan alarm tertentu itu saja.
+- **Token Push & projectId** = `getExpoPushTokenAsync({ projectId })` butuh projectId Expo dan perangkat fisik (`Device.isDevice`); emulator ditolak. `app.json` sudah terhubung ke project Expo `@ilhamantonika/sablon-app` (projectId `bf34b7f5-2a20-4d23-b90f-58baf844bca5`) lewat `extra.eas.projectId`. Di Android Expo Go (SDK ≥ 53) push remote tidak tersedia (butuh development build + FCM); di iOS Expo Go bisa selama projectId tersedia.
+- **Kanal Notifikasi Android** = `default` dan `orders`, keduanya `AndroidImportance.MAX`. Notifikasi instan di Android memakai trigger `{ channelId: 'orders' }` agar heads-up (trigger `null` jatuh ke channel fallback); di iOS `null`.
+- **Handler foreground (`setNotificationHandler`)** = dipasang di level modul agar banner/suara tetap tampil saat app terbuka; memakai `shouldShowBanner` + `shouldShowList` (pengganti `shouldShowAlert` yang deprecated).
 - **Tiga status siklus hidup saat diketuk**:
-  - **Foreground** (app terbuka) → banner tampil (handler) + `addNotificationReceivedListener`.
-  - **Background** (app diminimalkan) → banner di baki sistem; tap memicu `addNotificationResponseReceivedListener`.
-  - **Cold start** (app mati) → tap memuat ulang app; dibaca lewat `getLastNotificationResponse()`.
-- **Payload routing** = data JSON pada notifikasi, mis. `{ "screen": "/orders/[id]", "orderId": "#SB-0001" }`. Aplikasi membaca `orderId` dulu; jika ada → buka `/orders/[id]`. Jika tidak ada, baca `screen` dan cocokkan dengan daftar route yang diizinkan. Jika tidak cocok → kembali ke beranda (`/`).
-- **Trigger SDK 58**:
-  - Instan: `trigger` berupa `{ channelId: 'orders' }` di Android (agar masuk kanal MAX / heads-up) dan `null` di iOS.
-  - 10 detik: `{ type: TIME_INTERVAL, seconds: 10, repeats: false, channelId: 'orders' }`.
-  - Harian: `{ type: DAILY, hour: 8, minute: 0, channelId: 'orders' }`. Di SDK 58 tipe `DailyTriggerInput` **tidak** memiliki properti `repeats` (trigger harian memang berulang tiap hari).
+  - **Foreground** → handler menampilkan banner; `addNotificationReceivedListener` mem-publish notifikasi ke store (tampil di menu Notifikasi).
+  - **Background** → tap memicu `addNotificationResponseReceivedListener` → `routeToNotificationScreen`.
+  - **Cold start** (app mati) → tap memuat ulang app; respons dibaca lewat `getLastNotificationResponse()` setelah sesi login siap.
+- **Payload routing**: `{ "screen": "/orders/[id]", "orderId": "#SB-0001", "type": "order_status" }`. Urutan: `orderId` → `/orders/[id]`; `screen` harus ada di whitelist (`/`, `/orders`, `/notifications`, `/admin`, `/inspirasi`, `/bantuan`); selain itu → `router.replace('/')`. `type` hanya penanda konteks (`new_order`, `order_status`, `pickup_reminder`).
 
 ---
 
@@ -77,181 +82,176 @@ Rubrik penilaian Modul 6 (bagian Tugas Pekan Demo = 70%):
 
 | Materi Modul 6 | File : baris | Keterangan |
 |---|---|---|
-| Handler foreground | `lib/notificationService.ts`:12–19 | `Notifications.setNotificationHandler` di level modul, `shouldShowBanner/List`, `shouldPlaySound` |
-| Kanal Android | `lib/notificationService.ts`:22–44 | `setNotificationChannelAsync('default')` dan `('orders')`, `AndroidImportance.MAX`, getar, `lightColor` |
-| Cek izin | `lib/notificationService.ts`:50–62 | `getPermissionsAsync` → `requestPermissionsAsync` bila belum granted; menghormati `canAskAgain` |
-| Validasi perangkat fisik | `lib/notificationService.ts`:75–77 | `Device.isDevice` — emulator ditolak dengan pesan |
-| Ambil `projectId` | `lib/notificationService.ts`:82 | `Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId` |
-| Ambil token Expo | `lib/notificationService.ts`:90 | `Notifications.getExpoPushTokenAsync({ projectId })` |
-| Notifikasi lokal instan | `lib/notificationService.ts`:115–123 | `scheduleNotificationAsync` dengan trigger `{ channelId }` (Android) / `null` (iOS) |
-| Notifikasi terjadwal 10 detik | `lib/notificationService.ts`:125–135 | `SchedulableTriggerInputTypes.TIME_INTERVAL`, `repeats: false` |
-| Pengingat harian | `lib/notificationService.ts`:137–147 | `SchedulableTriggerInputTypes.DAILY`, `hour`, `minute` |
-| Batalkan per ID | `lib/notificationService.ts`:149–151 | `cancelScheduledNotificationAsync(id)` |
-| Routing payload | `lib/notificationService.ts`:155–176 | Whitelist route + `orderId` → `/orders/[id]` + fallback `/` |
-| Store notifikasi diterima | `lib/notificationService.ts`:190–210 | `publishReceived`, `getLatestReceived`, `subscribeReceived` |
-| Listener diterima (foreground) | `app/_layout.tsx`:32 | `addNotificationReceivedListener(publishReceived)` |
-| Listener respons ketukan (app hidup) | `app/_layout.tsx`:33–38 | `addNotificationResponseReceivedListener` → `routeToNotificationScreen` |
-| Cold start | `app/_layout.tsx`:46–55 | `getLastNotificationResponse()` + dedupe `handledResponseId` + `clearLastNotificationResponse()` |
-| Pembersihan listener | `app/_layout.tsx`:39–42 | `receivedSub.remove()`, `responseSub.remove()` di cleanup `useEffect` |
-| Register screen | `app/_layout.tsx`:88 | `<Stack.Screen name="notifications" options={{ title: 'Notifikasi' }} />` |
+| Handler foreground | `lib/notificationService.ts`:12–19 | `setNotificationHandler` level modul |
+| Kanal Android | `lib/notificationService.ts`:22–44 | `default` & `orders`, `AndroidImportance.MAX` |
+| Cek izin tanpa prompt | `lib/notificationService.ts`:50–57 | `hasNotificationPermission` (dipakai konfirmasi pesanan baru & layar pengaturan) |
+| Minta izin | `lib/notificationService.ts`:60–72 | `ensureNotificationPermission` (`getPermissionsAsync` → `requestPermissionsAsync`) |
+| Validasi perangkat fisik | `lib/notificationService.ts`:85–87 | `Device.isDevice` |
+| Ambil `projectId` | `lib/notificationService.ts`:92 | `Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId` |
+| Ambil token Expo | `lib/notificationService.ts`:100 | `getExpoPushTokenAsync({ projectId })` |
+| Notifikasi lokal instan | `lib/notificationService.ts`:125–133 | `sendLocalNotification`, trigger `{ channelId }` (Android) / `null` (iOS) |
+| Remote push Expo | `lib/notificationService.ts`:140–164 | `sendRemotePushAsync` → `POST exp.host/--/api/v2/push/send`, cek ticket `status === 'ok'` |
+| Pengingat harian | `lib/notificationService.ts`:166–176 | `scheduleDailyReminder` (`DAILY`, `hour`, `minute`, `channelId`) |
+| Batalkan per ID | `lib/notificationService.ts`:178–180 | `cancelScheduledNotificationAsync(id)` |
+| Routing payload | `lib/notificationService.ts`:184–205 | whitelist + `orderId` → `/orders/[id]` + fallback `/` |
+| Store notifikasi diterima | `lib/notificationService.ts`:209–239 | `publishReceived`, `getLatestReceived`, `subscribeReceived` |
+| Pesan per status | `services/orderNotifications.ts`:19–41 | `PICKUP_REMINDER_HOUR/MINUTE`, `STATUS_MESSAGE` |
+| Konfirmasi pesanan baru | `services/orderNotifications.ts`:44–51 | `notifyNewOrder` (lokal instan, cek izin saja) |
+| Update status (remote → fallback lokal) | `services/orderNotifications.ts`:55–73 | `notifyOrderStatusChanged`; `completed` → `ensurePickupReminder`; token ada → `sendRemotePushAsync`; gagal → `sendLocalNotification` |
+| Jadwalkan pengingat pengambilan | `services/orderNotifications.ts`:76–104 | cek reminder lama → izin → `scheduleDailyReminder` → simpan `notificationId` |
+| Batalkan pengingat | `services/orderNotifications.ts`:106–112 | `cancelNotification(id)` + hapus record |
+| Storage token & pengingat | `services/notificationStorage.ts`:13–50 | `sablon_push_token_v1`, `sablon_order_reminders_v1` |
+| Listener diterima (foreground) | `app/_layout.tsx`:38 | `addNotificationReceivedListener(publishReceived)` |
+| Listener respons ketukan | `app/_layout.tsx`:39–49 | `addNotificationResponseReceivedListener`; belum login → `pendingPayload`; clear last response |
+| Pembersihan listener | `app/_layout.tsx`:50–53 | `receivedSub.remove()`, `responseSub.remove()` |
+| Perutean setelah sesi siap + cold start | `app/_layout.tsx`:57–72 | payload tertunda → route; `getLastNotificationResponse()` + dedupe `handledResponseId` + `clearLastNotificationResponse()` |
+| Register screen | `app/_layout.tsx`:105 | `notifications` → "Pengaturan Notifikasi" |
 | Tombol Beranda | `app/index.tsx`:60–62 | `<Link href="/notifications" asChild>` |
-| Integrasi Admin | `app/admin.tsx`:23–40 | `advance()` kirim notifikasi lokal setelah `updateOrderStatus`; payload `{ screen: '/orders/[id]', orderId: o.id }` |
-| Tombol ambil token | `app/notifications.tsx`:33–40, 156–160 | `handleRegister` → `registerForPushNotificationsAsync()` |
-| Salin token | `app/notifications.tsx`:42–51, 161–163 | `Clipboard.setStringAsync` (`expo-clipboard`) |
-| Tombol lokal/terjadwal/batal | `app/notifications.tsx`:53–134, 171–191 | `handleInstant`, `handleSchedule`, `handleDaily`, `handleCancel` |
-| Tampilan notifikasi terakhir | `app/notifications.tsx`:31, 210–223 | `useSyncExternalStore(subscribeReceived, getLatestReceived)` |
-| Panduan push remote | `app/notifications.tsx`:197–208 | Contoh payload JSON `{"screen": "/orders/[id]", "orderId": "#SB-0001"}` |
-| Plugin config | `app.json`:28–34 | Plugin `expo-notifications` (`color`, `defaultChannel`) |
+| Admin mengubah status | `app/admin.tsx`:23–34 | `updateOrderStatus` → `load()` → `notifyOrderStatusChanged` |
+| Konfirmasi pesanan baru | `app/order-confirmation.tsx`:37–48 | setelah `createOrder` → `notifyNewOrder(order.id)` (baris 46) |
+| Pengaturan: aktifkan izin + token | `app/notifications.tsx`:46–79 | `handleEnable`: izin → token → simpan perangkat → `supabase.auth.updateUser` metadata |
+| Pengaturan: salin token | `app/notifications.tsx`:81–91 | `Clipboard.setStringAsync` |
+| Pengaturan: batalkan pengingat | `app/notifications.tsx`:93–104 | `cancelPickupReminder` → refresh daftar |
+| Pengaturan: UI | `app/notifications.tsx`:106–193 | section 113, 150, 180 |
+| Detail: pengingat pengambilan | `app/orders/[id].tsx`:39–61, 91–124 | `enableReminder` / `disableReminder` + kartu untuk status `completed` |
+| Detail: state tidak ditemukan/loading | `app/orders/[id].tsx`:63–78 | `ActivityIndicator`; "Pesanan tidak ditemukan" + tombol ke `/orders` |
+| Plugin config | `app.json`:28–34 | plugin `expo-notifications` |
 
 ---
 
 ## 5. Cara kerja alur logika
 
-**A. Notifikasi lokal instan (`handleInstant` → `sendLocalNotification`):**
+**A. Pesanan baru (lokal instan) — `order-confirmation.tsx` → `notifyNewOrder`:**
 ```
-tekan "Kirim Notifikasi Instan"
- → ensureNotificationPermission()
-     → ensureAndroidChannel()  (buat kanal 'default' & 'orders')
-     → getPermissionsAsync() → belum granted? requestPermissionsAsync()
-     → false? tampilkan pesan izin ditolak, berhenti
- → scheduleNotificationAsync({
-     content: { title, body, data: { screen: '/notifications' }, sound: 'default' },
-     trigger: Android ? { channelId: 'orders' } : null   // instan
-   })
- → app terbuka: setNotificationHandler menampilkan banner + audio
- → addNotificationReceivedListener memanggil publishReceived()
- → kartu "Notifikasi Terakhir Diterima" di layar Notifikasi ikut terisi
+tekan "Kirim Pesanan" → submit()
+ → createOrder(...) → order tersimpan
+ → Haptics.notificationAsync(Success)
+ → notifyNewOrder(order.id)                      (fire-and-forget, tidak menahan navigasi)
+     → hasNotificationPermission()? belum granted → berhenti (tidak memaksa prompt)
+     → sendLocalNotification({ title: 'Pesanan Berhasil Dibuat', body, data: { screen: '/orders/[id]', orderId, type: 'new_order' } })
+ → reset() → router.replace('/order-success')
+```
+Notifikasi instan muncul sebagai banner (handler foreground) dan saat diketuk mengarah ke Detail Pesanan.
+
+**B. Admin ubah status — `admin.tsx` → `notifyOrderStatusChanged`:**
+```
+tekan "Ubah Status → ..."
+ → next = STATUS_FLOW[index + 1]
+ → await updateOrderStatus(o.id, next); load()
+ → try { await notifyOrderStatusChanged(o.id, next) } catch { /* status tetap tersimpan */ }
+
+notifyOrderStatusChanged(orderId, status):
+ → status === 'completed'? → ensurePickupReminder(orderId)   (lihat C)
+ → content = STATUS_MESSAGE[status] + data { screen: '/orders/[id]', orderId, type: 'order_status', status }
+ → token = getStoredPushToken()
+ → token ada?
+     → sendRemotePushAsync(token, content)
+         → POST https://exp.host/--/api/v2/push/send { to, title, body, data, sound, priority: 'high', channelId: 'orders' }
+         → ticket.status === 'ok'? → selesai (notifikasi dikirim lewat cloud)
+         → gagal (HTTP/error/jaringan) → lanjut fallback
+ → fallback: ensureNotificationPermission() → sendLocalNotification(content)
 ```
 
-**B. Notifikasi terjadwal 10 detik + pembatalan (`handleSchedule`, `handleCancel`):**
+**C. Pengingat pengambilan harian (terjadwal) — `ensurePickupReminder` / `cancelPickupReminder`:**
 ```
-tekan "Jadwalkan Pengingat 10 Detik"
- → izin dicek seperti di atas
- → const id = await scheduleNotificationAsync({
-     content: { title: 'Pengingat Pesanan', body, data: { screen: '/orders' } },
-     trigger: { type: TIME_INTERVAL, seconds: 10, repeats: false, channelId: 'orders' }
-   })
- → setScheduledId(id)                    // notificationId disimpan di state + ditampilkan
- → 10 detik kemudian notifikasi muncul
+ensurePickupReminder(orderId):
+ → getReminder(orderId) masih ada? → return reminder yang sama
+ → ensureNotificationPermission() → ditolak? return { ok: false }
+ → const id = await scheduleDailyReminder(9, 0, {
+     title: 'Pengingat Pengambilan',
+     body: `Pesanan ${orderId} sudah siap diambil di outlet Sablon App.`,
+     data: { screen: '/orders/[id]', orderId, type: 'pickup_reminder' }
+   })   // trigger { type: DAILY, hour: 9, minute: 0, channelId: 'orders' }
+ → saveReminder({ orderId, notificationId: id, kind: 'pickup', createdAt })  // AsyncStorage
 
-tekan "Batalkan Pengingat Terjadwal" (sebelum 10 detik)
- → cancelScheduledNotificationAsync(id)  // hanya ID yang tersimpan, bukan cancelAll
- → setScheduledId(null) → notifikasi tidak pernah muncul
+cancelPickupReminder(orderId)  // dari Detail Pesanan atau Pengaturan Notifikasi
+ → getReminder(orderId) → cancelScheduledNotificationAsync(notificationId) → removeReminder(orderId)
 ```
+Pengingat harian berjalan di sistem operasi, jadi tetap muncul walau aplikasi ditutup; saat diketuk payload `orderId` membuka Detail Pesanan. Di Detail Pesanan (status `completed`), kartu **Pengingat Pengambilan** menampilkan status aktif/tidak dan tombol untuk membatalkan atau mengaktifkan kembali.
 
-**C. Pengingat harian (`handleDaily`):**
+**D. Aktivasi notifikasi & token — `app/notifications.tsx` → `handleEnable`:**
 ```
-tekan "Jadwalkan Pengingat Harian 08.00"
- → izin dicek
- → jika dailyId lama ada → cancelScheduledNotificationAsync(dailyId)  // hindari menumpuk
- → const id = await scheduleNotificationAsync({
-     content: { title: 'Pengingat Harian', body, data: { screen: '/orders' } },
-     trigger: { type: DAILY, hour: 8, minute: 0, channelId: 'orders' }
-   })
- → setDailyId(id)
+tekan "Aktifkan Notifikasi" / "Perbarui Token Push"
+ → ensureNotificationPermission(): kanal Android dibuat → getPermissionsAsync → requestPermissionsAsync
+     → ditolak? pesan error, berhenti
+ → registerForPushNotificationsAsync()
+     → web? unsupported; !Device.isDevice? emulator
+     → projectId = Constants.expoConfig.extra.eas.projectId ?? Constants.easConfig.projectId
+         → kosong? error "projectId belum diatur..."
+     → getExpoPushTokenAsync({ projectId }) → ExponentPushToken[...]
+ → setStoredPushToken(token)                    // perangkat (AsyncStorage)
+ → supabase.auth.updateUser({ data: { expo_push_token: token } })   // akun (user_metadata)
+ → tampilkan token + "Terdaftar untuk akun: <email>"
 ```
-
-**D. Pendaftaran token push (`registerForPushNotificationsAsync`):**
-```
-tekan "Daftarkan & Ambil Token Push"
- → Platform web? → status 'unsupported'
- → !Device.isDevice? → status 'emulator' (token butuh perangkat fisik)
- → ensureNotificationPermission()
-     → kanal Android dibuat dulu (syarat prompt Android 13+)
-     → getPermissionsAsync() / requestPermissionsAsync()
-     → ditolak? status 'denied'
- → projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId
-     → kosong? status 'error' + pesan projectId belum diatur
- → try { const { data } = await getExpoPushTokenAsync({ projectId }) → token ExponentPushToken[...] }
-   catch (err) → status 'error' + pesan asli dari Expo (mis. Expo Go Android tidak mendukung)
- → token ditampilkan (selectable) + tombol "Salin Token" (expo-clipboard)
-```
+Token inilah yang dipakai `notifyOrderStatusChanged` untuk mengirim remote push. Tombol **Salin Token** tetap disediakan untuk uji manual di `https://expo.dev/notifications`.
 
 **E. Perutean payload (`routeToNotificationScreen`):**
 ```
 data = notification.request.content.data
  → orderId ada?  → router.push({ pathname: '/orders/[id]', params: { id: orderId } })
- → screen ada & ada di ALLOWED_SCREENS (/ , /orders , /notifications , /admin ,
-                    /inspirasi , /bantuan , /cabang)? → router.push(screen)
+ → screen ada & ada di ALLOWED_SCREENS? → router.push(screen)
  → selain itu → router.replace('/')   // fallback beranda
 ```
-`orderId` dicek lebih dulu karena route detail butuh parameter dinamis; `screen` hanya boleh route yang dikenal (whitelist) agar payload aneh tidak membuka layar sembarang.
+Di `app/orders/[id].tsx`: selama data dimuat tampil spinner; jika `getOrder(id)` null → tampilan "Pesanan tidak ditemukan" + tombol **Lihat Semua Pesanan** (jadi payload dengan `orderId` palsu/tidak ada tidak menghasilkan layar kosong).
 
-**F. Tiga status siklus hidup di `app/_layout.tsx` (`RootLayoutNav`):**
+**F. Tiga status siklus hidup di `app/_layout.tsx`:**
 ```
-useEffect #1 (listener, aktif saat app hidup):
-  addNotificationReceivedListener(publishReceived)        // notifikasi tiba di foreground
-  addNotificationResponseReceivedListener(response => {    // pengguna mengetuk notifikasi
+useEffect listener (aktif selama app hidup):
+  addNotificationReceivedListener(publishReceived)          // notifikasi tiba di foreground → store → kartu "Terakhir Diterima"
+  addNotificationResponseReceivedListener(response => {      // pengguna mengetuk notifikasi
     handledResponseId.current = identifier
-    routeToNotificationScreen(content.data, router)
     clearLastNotificationResponse()
+    if (!userRef.current) { pendingPayload.current = content.data; return }  // belum login → tunda
+    routeToNotificationScreen(content.data, router)
   })
   cleanup: kedua subscription .remove()
 
-useEffect #2 (cold start, jalan setelah sesi login siap: !isLoading && user):
-  last = getLastNotificationResponse()                    // respons yang membuka app dari kondisi mati
-  if (last && belum ditangani) {
+useEffect setelah sesi siap (!isLoading && user):
+  pendingPayload ada? → route lalu kosongkan           // tap saat belum login, dilanjutkan setelah login
+  last = getLastNotificationResponse()                 // cold start (app mati lalu dibuka dari notifikasi)
+  if (last && identifier belum ditangani):
     handledResponseId.current = identifier
-    routeToNotificationScreen(content.data, router)
     clearLastNotificationResponse()
-  }
+    routeToNotificationScreen(content.data, router)
 ```
-Catatan: pada cold start, `getLastNotificationResponse()` dibaca setelah `isLoading` selesai dan user terautentikasi, supaya tidak bentrok dengan guard auth (`!user → /(auth)/login`). `clearLastNotificationResponse()` mencegah notifikasi yang sama di-route ulang saat app dibuka lagi. Kedua effect dijaga `Platform.OS === 'web'` karena API notifikasi tidak tersedia di web.
-
-**G. Integrasi Admin (`app/admin.tsx`):**
-```
-tekan "Ubah Status → ..."
- → next = status berikutnya di STATUS_FLOW
- → await updateOrderStatus(o.id, next); load()
- → try {
-     if (await ensureNotificationPermission())
-       await sendLocalNotification({
-         title: `Pesanan ${o.id} diperbarui`,
-         body: `Status sekarang: ${STATUS_LABEL[next]}`,
-         data: { screen: '/orders/[id]', orderId: o.id }
-       })
-   } catch { /* notifikasi gagal tidak menggagalkan update status */ }
- → pengguna mengetuk notifikasi → routeToNotificationScreen melihat orderId → Detail Pesanan
-```
-Ini melatih pola Codelab 3 (payload → layar) dengan data nyata aplikasi, dan bisa diuji tanpa internet/push remote.
+Kedua effect dijaga `Platform.OS === 'web'`. Menunggu `!isLoading && user` mencegah bentrok dengan guard auth (`!user → /(auth)/login`); payload yang diketuk saat belum login disimpan dulu lalu dijalankan setelah login supaya tujuan tidak hilang.
 
 ---
 
 ## 6. Langkah demonstrasi di ponsel
 
-Syarat umum: login ke aplikasi (auth guard), jalankan `npx expo start --go --clear`, scan QR dengan Expo Go.
+Syarat umum: login, jalankan `npx expo start --go --clear`, scan QR dengan Expo Go (iOS Expo Go bisa untuk semua langkah bila projectId tersedia; Android Expo Go hanya lokal).
 
-### 6.1 Notifikasi lokal & terjadwal (bisa di Expo Go)
-1. Beranda → **Notifikasi** → izin notifikasi muncul → pilih **Allow**.
-2. Tekan **Kirim Notifikasi Instan** → banner notifikasi "Sablon App" muncul; kartu *Notifikasi Terakhir Diterima* terisi.
-3. Tekan **Jadwalkan Pengingat 10 Detik** → ID tampil → tunggu ±10 detik → notifikasi "Pengingat Pesanan" muncul.
-4. Ulangi langkah 3, lalu sebelum 10 detik tekan **Batalkan Pengingat Terjadwal** → tunggu → notifikasi tidak muncul.
-5. Tekan **Jadwalkan Pengingat Harian 08.00** → ID pengingat harian tampil (tidak perlu menunggu sampai 08.00).
+### 6.1 Aktivasi (sekali)
+1. Beranda → **Notifikasi** → tekan **Aktifkan Notifikasi** → izinkan notifikasi.
+2. Karena `projectId` sudah diatur di `app.json`, token `ExponentPushToken[...]` tampil dan tersimpan untuk perangkat + akun (Supabase `user_metadata.expo_push_token`). Jika pengambilan token gagal, pesan error dari Expo tampil dan notifikasi lokal/fallback tetap berfungsi.
 
-### 6.2 Perutean dalam aplikasi (bisa di Expo Go, tanpa internet)
-1. Buat minimal satu pesanan lewat alur **Mulai Design** sampai **Kirim Pesanan** (atau pakai pesanan yang sudah ada). Catat ID-nya, mis. `#SB-0001`.
-2. Beranda → **Admin** → pada kartu pesanan tekan **Ubah Status → ...** → banner "Pesanan #SB-0001 diperbarui" muncul.
-3. **Foreground**: ketuk banner → aplikasi membuka **Detail Pesanan** `#SB-0001`.
-4. **Background**: tekan Home/minimalkan app → di Admin (atau dari notifikasi yang sudah dijadwalkan) ketuk → app terbuka di Detail Pesanan.
-5. **Cold start**: matikan app dari recent apps → buka app lewat ketukan notifikasi (mis. jadwalkan 10 detik dulu, lalu tutup app) → app memuat ulang → setelah sesi login siap → masuk **Detail Pesanan**.
-6. Payload dengan `screen: "/orders"` (pengingat 10 detik / harian) → ketuk → halaman **Pesanan Saya**. Payload tanpa `screen`/`orderId` → kembali ke **Beranda**.
+### 6.2 Pesanan baru (lokal instan + perutean)
+1. **Mulai Design** → pilih baju/ukuran → upload → atur mockup → isi data → **Kirim Pesanan**.
+2. Banner "Pesanan Berhasil Dibuat" muncul; di halaman Berhasil tekan **Lihat Detail Pesanan** (atau ketuk banner → langsung ke Detail Pesanan).
 
-### 6.3 Token push & push jarak jauh (butuh prasyarat, lihat 6.4)
-1. Buka **Notifikasi** → tekan **Daftarkan & Ambil Token Push** → izin → token `ExponentPushToken[...]` tampil.
-2. Tekan **Salin Token** → status berubah "Tersalin!".
-3. Di komputer buka `https://expo.dev/notifications` → tempel token → Judul: `Pesanan Selesai!` → Isi: `Pesanan #SB-0001 siap diambil.` → Data (JSON): `{"screen": "/orders/[id]", "orderId": "#SB-0001"}` → kirim.
-4. **Foreground**: banner muncul + kartu notifikasi terakhir terisi judul/isi/data.
-5. **Background / Cold start**: ketuk notifikasi di baki → masuk **Detail Pesanan** `#SB-0001`. Payload lain: `{"screen": "/orders"}` → **Pesanan Saya**; payload kosong/aneh → **Beranda**.
+### 6.3 Update status dari Admin (remote push / lokal instan + perutean)
+1. Beranda → **Admin** → pada kartu pesanan tekan **Ubah Status → Desain Dicek**, lalu **→ Proses Sablon**.
+2. Setiap perubahan memunculkan notifikasi "Desain Sudah Dicek"/"Pesanan Sedang Dicetak" (via remote push bila token aktif; jika tidak, lokal instan — pertama kali akan meminta izin).
+3. **Foreground**: ketuk banner → **Detail Pesanan** `#SB-xxxx`.
+4. **Background**: tekan Home, lalu dari notifikasi yang masuk ketuk → app terbuka di Detail Pesanan.
+5. **Cold start**: tutup app dari app switcher sebelum mengetuk notifikasi → app dibuka dari notifikasi → setelah sesi login siap → Detail Pesanan. (Bisa juga pakai notifikasi terjadwal 6.4.)
 
-### 6.4 Prasyarat push jarak jauh (di luar kode — wajib disiapkan)
+### 6.4 Pesanan selesai → pengingat pengambilan (terjadwal + batal)
+1. Di **Admin**, tekan **Ubah Status → Selesai** pada pesanan.
+2. Notifikasi "Pesanan Selesai — Siap Diambil" muncul; sistem otomatis menjadwalkan pengingat harian **09.00** (cek menu **Notifikasi** → **Pengingat Pengambilan Aktif** menampilkan `#SB-xxxx`; atau buka Detail Pesanan → kartu **Pengingat Pengambilan**).
+3. Uji pembatalan: di Detail Pesanan tekan **Batalkan Pengingat** → pengingat hilang dari daftar (setara pelanggan sudah mengambil pesanan). Tekan **Aktifkan Pengingat Pengambilan** untuk membuat lagi.
+4. Untuk melihat notifikasi terjadwal benar-benar muncul saat demo: ubah sementara `PICKUP_REMINDER_HOUR`/`PICKUP_REMINDER_MINUTE` di `services/orderNotifications.ts`:19–20 ke menit berikutnya (atau ubah `scheduleDailyReminder` ke `TIME_INTERVAL` 10 detik saat tantangan kode langsung), selesaikan pesanan, tunggu, lalu ketuk → Detail Pesanan. Kembalikan ke `9, 0` setelah selesai.
 
-1. **projectId Expo** — `app.json` belum punya `expo.extra.eas.projectId`. Buat project Expo (mis. `npx eas-cli@latest init` atau project baru di expo.dev), lalu tambahkan ke `app.json`:
-   ```json
-   "extra": { "eas": { "projectId": "<uuid-project>" } }
-   ```
-   Tanpa ini tombol token menampilkan pesan error "projectId belum diatur...".
-2. **Batasan Expo Go Android (SDK ≥ 53)** — `getExpoPushTokenAsync` dan push jarak jauh **tidak didukung di Expo Go Android**. Notifikasi lokal & perutean tetap jalan di Expo Go. Untuk rubrik *Pendaftaran Token Push* dan *Pengujian Push Jarak Jauh* di Android, perlu **development build** di perangkat fisik (`npx expo run:android` atau `eas build --profile development --platform android`) + setup Firebase/FCM sesuai modul bagian 3.1 (`google-services.json` dirujuk di `app.json`, service account key diunggah ke kredensial EAS). Alternatif: uji di perangkat iOS fisik dengan Expo Go. Jika belum sempat build, tunjukkan layar error yang jelas + dokumentasikan (dan tanyakan ke asisten lab).
-3. **Perangkat fisik** — emulator ditolak oleh `Device.isDevice`.
+### 6.5 Uji push jarak jauh manual (opsional, bukti token berfungsi)
+1. Di menu **Notifikasi**, tekan **Salin Token**.
+2. Buka `https://expo.dev/notifications` → tempel token → isi judul/isi → Data JSON `{"screen": "/orders/[id]", "orderId": "#SB-0001"}` → kirim.
+3. Ketuk notifikasi → Detail Pesanan. Coba payload `{"screen": "/orders"}` → Pesanan Saya; `{"orderId": "#TIDAK-ADA"}` → tampilan "Pesanan tidak ditemukan"; payload kosong/asing → Beranda.
+
+### 6.6 Prasyarat push jarak jauh
+1. **projectId** — sudah beres: project Expo `@ilhamantonika/sablon-app` (`bf34b7f5-2a20-4d23-b90f-58baf844bca5`) sudah ditautkan lewat `eas init` dan tercatat di `app.json` (`extra.eas.projectId`, `owner`). Setelah mengubah `app.json`, jalankan ulang `npx expo start --go --clear`.
+2. **Perangkat fisik**: `Device.isDevice` menolak emulator.
+3. **Android**: Expo Go Android (SDK ≥ 53) tidak mendukung token/push remote → butuh development build + Firebase/FCM (modul bagian 3.1). Tanpa itu, semua notifikasi tetap jalan lewat fallback lokal.
 
 ---
 
@@ -259,79 +259,79 @@ Syarat umum: login ke aplikasi (auth guard), jalankan `npx expo start --go --cle
 
 | Pengujian | Hasil |
 |---|---|
-| `npx expo install expo-notifications expo-device expo-clipboard` | Berhasil; versi SDK 58: `expo-notifications ~58.1.12`, `expo-device ~58.0.5`, `expo-clipboard ~58.0.4` |
 | `npx tsc --noEmit` | Lulus, 0 error |
-| `npx expo lint` | File yang diubah/dibuat (`lib/notificationService.ts`, `app/notifications.tsx`, `app/_layout.tsx`, `app/index.tsx`, `app/admin.tsx`): 0 error, 0 warning. Masih ada 2 error **lama** di `app/inspirasi/[id].tsx` dan `app/inspirasi/index.tsx` (react-hooks/set-state-in-effect) yang tidak disentuh dan tidak terkait Modul 6 |
+| `npx expo lint` | File Modul 6 (`lib/notificationService.ts`, `services/orderNotifications.ts`, `services/notificationStorage.ts`, `app/notifications.tsx`, `app/_layout.tsx`, `app/admin.tsx`, `app/order-confirmation.tsx`, `app/orders/[id].tsx`, `app/index.tsx`): 0 error, 0 warning. Masih ada 2 error lama di `app/inspirasi/[id].tsx` dan `app/inspirasi/index.tsx` (tidak terkait Modul 6) |
+| Versi paket | `expo-notifications ~58.1.12`, `expo-device ~58.0.5`, `expo-clipboard ~58.0.4` |
 
 **Batasan pengujian yang perlu kamu tahu:**
-- **Belum diuji di ponsel sungguhan** (tidak ada perangkat/emulator di lingkungan pembuatan kode). Semua pengujian di atas hanya statis (typecheck + lint).
-- **Notifikasi lokal, penjadwalan, pembatalan, dan perutean dari notifikasi lokal** seharusnya jalan di Expo Go karena tidak butuh token remote.
-- **Token push & push jarak jauh** belum bisa diuji: `projectId` belum ada di `app.json` dan Expo Go Android tidak mendukung remote push sejak SDK 53. Di UI akan muncul pesan error yang jelas (bukan crash).
-- Di Android 12+, penjadwalan memakai `delivery: 'bestEffort'` (default SDK); tanpa izin exact alarm, notifikasi terjadwal bisa terlambat beberapa detik/menit tergantung optimasi baterai perangkat.
-- ID notifikasi terjadwal disimpan di state layar; jika layar ditutup/di-reload, ID hilang dan tombol **Batalkan** tidak tahu ID lama (notifikasi terjadwal tetap ada di sistem sampai dibatalkan lewat `cancelAllScheduledNotificationsAsync`). Untuk demo, uji jadwal lalu batal dalam satu sesi layar.
+- Setelah perombakan ini pengujian hanya statis (typecheck + lint); **belum diuji ulang di ponsel** — lakukan langkah bagian 6 di perangkat.
+- **Remote push** butuh jaringan; project Expo sudah ditautkan (`projectId` ada di `app.json`). Jika pengiriman gagal, kode otomatis mengirim notifikasi lokal (tidak hilang). Pada build Expo Go Android, token tidak tersedia sehingga selalu memakai lokal.
+- **Pengingat harian 09.00** baru akan berbunyi pada jam tersebut; untuk demo cepat lakukan langkah 6.4 poin 4.
+- ID pengingat disimpan di AsyncStorage per perangkat; jika data aplikasi dihapus, jadwal di sistem juga ikut terhapus.
+- Pengiriman remote push dilakukan dari halaman Admin (bukan backend) karena data pesanan aplikasi ini lokal; di produksi panggilan yang sama dilakukan server memakai token yang tersimpan di akun.
 
 ---
 
 ## 8. Contoh pertanyaan asisten + jawaban (berdasarkan kode ini)
 
-**1. Apa beda notifikasi lokal dan push jarak jauh?**
-Lokal dipicu perangkat sendiri, bisa 100% offline (contoh: pengingat 10 detik, notifikasi status pesanan dari halaman Admin). Push jarak jauh dipicu server lewat internet (contoh: dikirim dari `expo.dev/notifications` memakai ExponentPushToken).
+**1. Apa beda notifikasi lokal dan push jarak jauh di aplikasi ini?**
+Lokal dipicu perangkat: konfirmasi pesanan baru, fallback update status, dan pengingat pengambilan harian. Push jarak jauh dikirim lewat Expo Push Service memakai ExponentPushToken: update status pesanan dari Admin. 
 
-**2. Di mana `setNotificationHandler` dipasang dan kenapa di situ?**
-Di `lib/notificationService.ts`:12, di level modul (di luar komponen). Tujuannya agar perilaku foreground (banner, list, suara) berlaku global untuk semua layar; jika dipasang di dalam komponen, notifikasi yang tiba saat komponen belum ter-mount bisa tidak ditangani.
+**2. Kenapa Admin mengirim remote push dulu lalu fallback ke lokal?**
+Karena token adalah alamat perangkat untuk push; bila token terdaftar, notifikasi dikirim lewat cloud (`sendRemotePushAsync`). Bila token belum ada atau Expo menolak/jaringan gagal, `notifyOrderStatusChanged` memakai `sendLocalNotification` supaya pelanggan tetap dapat kabar. Perubahan status sudah tersimpan lebih dulu, jadi kegagalan notifikasi tidak membatalkan pesanan.
 
-**3. Apa fungsi `shouldShowBanner` dan `shouldShowList`?**
-`shouldShowBanner` menampilkan banner heads-up saat app terbuka; `shouldShowList` menampilkan di notification center/daftar. Keduanya pengganti `shouldShowAlert` yang sudah deprecated di SDK 58.
+**3. Bagaimana token push didapat dan dipakai?**
+`registerForPushNotificationsAsync` (`lib/notificationService.ts`:81): cek web → cek `Device.isDevice` → kanal Android → izin → baca `projectId` → `getExpoPushTokenAsync({ projectId })`. Di layar Pengaturan, token disimpan ke AsyncStorage (`sablon_push_token_v1`) dan ke akun lewat `supabase.auth.updateUser({ data: { expo_push_token } })`. Saat Admin mengubah status, token dibaca `getStoredPushToken()` lalu dipakai `sendRemotePushAsync`.
 
-**4. Kenapa kanal Android harus dibuat sebelum meminta izin/token?**
-Sejak Android 13, prompt izin notifikasi baru muncul setelah aplikasi punya minimal satu notification channel. Karena itu `ensureAndroidChannel()` dipanggil di `ensureNotificationPermission()` sebelum `requestPermissionsAsync`, dan juga sebelum `getExpoPushTokenAsync`.
+**4. Kapan notifikasi lokal instan benar-benar dikirim?**
+Dua tempat: (a) `notifyNewOrder` setelah pesanan berhasil dibuat, tapi hanya jika izin sudah aktif (`hasNotificationPermission`, tidak memaksa prompt); (b) fallback di `notifyOrderStatusChanged` saat remote push tidak terkirim/token tidak ada, dan izin diminta dulu lewat `ensureNotificationPermission`.
 
-**5. Apa beda kanal `default` dan `orders`?**
-`default` untuk notifikasi umum, `orders` untuk status pesanan dan pengingat. Keduanya `AndroidImportance.MAX` agar tampil heads-up dengan suara/getaran. Trigger instan di Android memakai `{ channelId: 'orders' }` agar tidak jatuh ke channel fallback (yang importance-nya lebih rendah); di iOS trigger-nya `null` (instan).
+**5. Jelaskan fitur pengingat pengambilan dan bagaimana `notificationId` dikelola.**
+Saat status menjadi `completed`, `notifyOrderStatusChanged` memanggil `ensurePickupReminder`: menjadwalkan `scheduleDailyReminder(9, 0, ...)` dan menyimpan `{ orderId, notificationId, kind: 'pickup', createdAt }` lewat `saveReminder`. Untuk membatalkan, `cancelPickupReminder` membaca reminder → `cancelScheduledNotificationAsync(notificationId)` → hapus record. Jadi yang dibatalkan hanya notifikasi pesanan itu, bukan semua jadwal.
 
-**6. Apa isi kembalian `scheduleNotificationAsync` dan kenapa disimpan?**
-String `identifier` unik (seperti nomor resi). Disimpan di state (`scheduledId`, `dailyId`) untuk ditampilkan dan dipakai `cancelScheduledNotificationAsync(id)` saat tombol Batalkan ditekan. Jika tidak disimpan, kita hanya bisa membatalkan semua (`cancelAllScheduledNotificationsAsync`), bukan notifikasi tertentu.
+**6. Kenapa memakai pengingat harian `DAILY` dan bukan `TIME_INTERVAL`?**
+Kebutuhan bisnisnya: pelanggan diingatkan tiap pagi pukul 09.00 sampai pesanan diambil. `DAILY` cocok untuk jam tetap berulang; di SDK 58 `DailyTriggerInput` tidak punya properti `repeats`. `TIME_INTERVAL` lebih cocok untuk jeda relatif (mis. uji cepat 10 detik).
 
-**7. Perbedaan trigger `TIME_INTERVAL` dan `DAILY` di kode ini?**
-`scheduleReminder` memakai `{ type: TIME_INTERVAL, seconds: 10, repeats: false }` → sekali, 10 detik lagi. `scheduleDailyReminder` memakai `{ type: DAILY, hour: 8, minute: 0 }` → setiap hari pukul 08.00 (di SDK 58 `DailyTriggerInput` tidak punya properti `repeats`). Keduanya membawa `channelId: 'orders'`.
+**7. Apa fungsi `shouldShowBanner` dan `shouldShowList`?**
+`shouldShowBanner` menampilkan banner saat aplikasi di foreground; `shouldShowList` menampilkan di daftar/notification center. Keduanya pengganti `shouldShowAlert` yang deprecated.
 
-**8. Bagaimana token push didapat? Sebutkan 4 langkahnya.**
-`registerForPushNotificationsAsync` (`lib/notificationService.ts`:71): (1) cek perangkat fisik `Device.isDevice`, (2) buat kanal Android lewat `ensureAndroidChannel()`, (3) cek/minta izin `getPermissionsAsync`/`requestPermissionsAsync`, (4) ambil `projectId` dari `Constants.expoConfig.extra.eas.projectId ?? Constants.easConfig.projectId` lalu `getExpoPushTokenAsync({ projectId })`.
+**8. Kenapa kanal Android dibuat sebelum izin/token?**
+Sejak Android 13 prompt izin notifikasi baru muncul setelah ada minimal satu notification channel. Karena itu `ensureNotificationPermission` memanggil `ensureAndroidChannel` sebelum `requestPermissionsAsync`, dan `getExpoPushTokenAsync` juga dipanggil setelahnya.
 
-**9. Kenapa harus perangkat fisik? Kenapa emulator ditolak?**
-Emulator tidak punya token push perangkat keras yang sebenarnya; `Device.isDevice` akan false. Di kode langsung mengembalikan `status: 'emulator'` dengan pesan.
+**9. Kenapa notifikasi instan Android memakai trigger `{ channelId: 'orders' }`?**
+Trigger `null` di Android memakai channel fallback dengan importance bukan MAX, bisa tidak heads-up. `{ channelId: 'orders' }` adalah `ChannelAwareTriggerInput` yang tetap instan tetapi memakai kanal MAX buatan kita. Di iOS dipakai `null`.
 
-**10. Bagaimana perutean payload bekerja untuk tiga status siklus hidup?**
-- Foreground: banner tampil → `addNotificationReceivedListener` → `publishReceived` (tampil di layar Notifikasi).
-- Background/app hidup lalu diketuk: `addNotificationResponseReceivedListener` → `routeToNotificationScreen(content.data, router)` → `clearLastNotificationResponse()`.
-- Cold start: setelah `isLoading` selesai dan `user` ada, `getLastNotificationResponse()` dibaca → dedupe via `handledResponseId` → route → clear.
+**10. Jelaskan perutean payload untuk tiga status siklus hidup.**
+- Foreground: banner tampil lewat handler → `addNotificationReceivedListener` → `publishReceived` (tampil di menu Notifikasi).
+- Background/lalu diketuk: `addNotificationResponseReceivedListener` → set `handledResponseId`, `clearLastNotificationResponse()`, jika sudah login `routeToNotificationScreen(content.data, router)`; jika belum login simpan ke `pendingPayload`.
+- Cold start: effect setelah `!isLoading && user` membaca `pendingPayload` atau `getLastNotificationResponse()`, dedupe dengan `handledResponseId`, clear, lalu route.
 
 **11. Bagaimana aturan `routeToNotificationScreen`?**
-`orderId` dicek dulu → `router.push({ pathname: '/orders/[id]', params: { id: orderId } })`. Lalu `screen` dicocokkan dengan whitelist `ALLOWED_SCREENS` (`/`, `/orders`, `/notifications`, `/admin`, `/inspirasi`, `/bantuan`, `/cabang`) → `router.push(screen)`. Jika tidak ada yang cocok → `router.replace('/')`.
+`orderId` dicek dulu → `router.push({ pathname: '/orders/[id]', params: { id: orderId } })`. Lalu `screen` dicocokkan ke whitelist `ALLOWED_SCREENS` (`/`, `/orders`, `/notifications`, `/admin`, `/inspirasi`, `/bantuan`) → `router.push(screen)`. Selain itu → `router.replace('/')`.
 
-**12. Kenapa whitelist route, bukan langsung `router.push(screen)`?**
-Payload berasal dari luar (server/notifikasi); tanpa validasi, payload aneh bisa melempar route error atau membuka layar yang tidak diinginkan. Whitelist membatasi tujuan ke layar yang dikenal dan aman.
+**12. Kenapa ada whitelist dan penanganan "Pesanan tidak ditemukan"?**
+Payload datang dari luar (push/klik); whitelist mencegah navigasi ke route asing/error. Untuk `orderId` yang tidak ada di penyimpanan lokal (mis. payload uji dari expo.dev), detail menampilkan pesan "Pesanan tidak ditemukan" + tombol ke `/orders` alih-alih layar kosong.
 
-**13. Kenapa `getLastNotificationResponse()` dibaca setelah `!isLoading && user`?**
-Agar tidak bentrok dengan guard auth di `_layout.tsx` yang mengarahkan pengguna ke `/(auth)/login` saat belum ada sesi. Menunggu sesi siap membuat app sudah login saat route tujuan dijalankan.
+**13. Kenapa ada `pendingPayload` dan `handledResponseId`?**
+`pendingPayload` menunda perutean jika notifikasi diketuk saat pengguna belum login, lalu menjalankannya setelah sesi siap agar tujuan tidak hilang tertimpa redirect ke halaman login. `handledResponseId` mencegah notifikasi yang sama diproses dua kali (listener + cold start) dan `clearLastNotificationResponse()` mencegah route terulang saat app dibuka lagi.
 
-**14. Kenapa listener harus `.remove()` di cleanup?**
-Mencegah kebocoran memori dan listener ganda/zombie saat komponen di-unmount atau effect dijalankan ulang.
+**14. Kenapa `getLastNotificationResponse()` sinkron, bukan `...Async`?**
+Di SDK 58 fungsi sinkron itu yang direkomendasikan; `getLastNotificationResponseAsync`/`clearLastNotificationResponseAsync` hanya membungkus versi sinkron dan sudah deprecated.
 
-**15. Kenapa `getLastNotificationResponse()`/`clearLastNotificationResponse()` dan bukan versi `...Async`?**
-Di SDK 58 kedua fungsi sinkron tersebut yang direkomendasikan; versi `...Async` sudah deprecated dan isinya hanya membungkus versi sinkron.
+**15. Kenapa notifikasi konfirmasi pesanan baru tidak meminta izin?**
+Karena `notifyNewOrder` memakai `hasNotificationPermission()` (cek saja). Prompt izin diminta secara sadar di menu **Notifikasi** atau saat fitur pengingat/status membutuhkannya, supaya tidak mengganggu momen checkout. Jika pengguna belum mengaktifkan izin, notifikasi konfirmasi tidak dikirim dan alur pesanan tetap berjalan.
 
-**16. Kenapa notifikasi dari Admin tidak gagal saat izin ditolak?**
-`advance()` membungkus pengiriman notifikasi dengan `try/catch` dan hanya mengirim jika `ensureNotificationPermission()` true. Perubahan status pesanan sudah tersimpan sebelum notifikasi dikirim, jadi kegagalan notifikasi tidak memengaruhi data pesanan.
+**16. Kenapa `cancelNotification` memakai `cancelScheduledNotificationAsync(id)`, bukan `cancelAllScheduledNotificationsAsync()`?**
+Karena pengingat disimpan per pesanan; membatalkan satu pesanan tidak boleh menghapus pengingat pesanan lain.
 
-**17. Kenapa di `app/notifications.tsx` ada catatan Expo Go Android?**
-Karena sejak SDK 53 fungsi push remote `expo-notifications` tidak tersedia di Expo Go Android; token/push remote butuh development build (atau iOS Expo Go). Notifikasi lokal tetap tersedia di Expo Go.
+**17. Apa fungsi `expo-device`, `expo-constants`, `expo-clipboard`, dan async-storage di sini?**
+`expo-device`: `Device.isDevice` (perangkat fisik). `expo-constants`: membaca `projectId`. `expo-clipboard`: menyalin token untuk uji manual. AsyncStorage: menyimpan token perangkat dan daftar pengingat (per pesanan `notificationId`).
 
-**18. Apa fungsi `expo-device`, `expo-constants`, `expo-clipboard` di sini?**
-`expo-device` → `Device.isDevice` (perangkat fisik). `expo-constants` → membaca `projectId` dari app config. `expo-clipboard` → menyalin token ke clipboard (`setStringAsync`).
+**18. Kenapa listener harus `.remove()` di cleanup?**
+Mencegah kebocoran memori/listener ganda saat komponen di-unmount atau effect dijalankan ulang.
 
-**19. Kenapa notifikasi instan memakai `{ channelId: 'orders' }` di Android, bukan `null`?**
-Trigger `null` di Android memakai channel fallback (`expo_notifications_fallback_notification_channel`) yang importance-nya bukan MAX, sehingga bisa tidak heads-up. `{ channelId: 'orders' }` adalah `ChannelAwareTriggerInput` (tetap instan) yang mengarah ke kanal MAX buatan kita.
+**19. Bagaimana pelanggan membatalkan pengingat setelah mengambil pesanan?**
+Dua jalan: Detail Pesanan (status `completed`) → tombol **Batalkan Pengingat**; atau menu **Notifikasi** → **Pengingat Pengambilan Aktif** → **Batalkan**. Keduanya memanggil `cancelPickupReminder(orderId)`.
 
 ---
 
@@ -339,28 +339,30 @@ Trigger `null` di Android memakai channel fallback (`expo_notifications_fallback
 
 | Permintaan | Yang diubah |
 |---|---|
-| Ganti jeda pengingat jadi 5 detik | `app/notifications.tsx`:80 `scheduleReminder(10, ...)` → `scheduleReminder(5, ...)`; sesuaikan judul tombol (baris 177) |
-| Ganti jam pengingat harian jadi 19.30 | `app/notifications.tsx`:103 `scheduleDailyReminder(8, 0, ...)` → `scheduleDailyReminder(19, 30, ...)`; sesuaikan judul tombol (baris 182) |
-| Ganti judul/isi notifikasi instan | `app/notifications.tsx`:61–62 |
-| Ganti isi notifikasi status pesanan | `app/admin.tsx`:32–33 |
-| Tambah route tujuan payload (mis. `/upload-design`) | tambahkan ke `ALLOWED_SCREENS` di `lib/notificationService.ts`:155 |
-| Ubah fallback payload tak dikenal jadi `/orders` | `lib/notificationService.ts`:175 `router.replace('/')` → `router.replace('/orders')` |
-| Batalkan semua notifikasi terjadwal | ganti isi `handleCancel` (`app/notifications.tsx`:117–134) memakai `Notifications.cancelAllScheduledNotificationsAsync()` (import `* as Notifications from 'expo-notifications'` dulu) |
+| Ganti jam pengingat pengambilan jadi 19.30 | `services/orderNotifications.ts`:19–20 `PICKUP_REMINDER_HOUR = 19`, `PICKUP_REMINDER_MINUTE = 30` (tampilan di Detail Pesanan ikut otomatis) |
+| Uji cepat pengingat (10 detik) | ganti sementara `scheduleDailyReminder(...)` di `services/orderNotifications.ts`:87 dengan `TIME_INTERVAL` `seconds: 10` |
+| Ganti teks notifikasi status | `STATUS_MESSAGE` di `services/orderNotifications.ts`:24–41 |
+| Ganti teks konfirmasi pesanan baru | `notifyNewOrder` di `services/orderNotifications.ts`:46–50 |
+| Ganti isi pengingat pengambilan | `ensurePickupReminder` di `services/orderNotifications.ts`:87–91 |
+| Kirim lokal instan selalu (tanpa remote) untuk status | hapus blok token di `notifyOrderStatusChanged` (`services/orderNotifications.ts`:65–69) |
+| Tambah route tujuan payload (mis. `/upload-design`) | tambahkan ke `ALLOWED_SCREENS` di `lib/notificationService.ts`:184 |
+| Ubah fallback payload tak dikenal jadi `/orders` | `lib/notificationService.ts`:204 `router.replace('/')` → `router.replace('/orders')` |
+| Ubah pengingat jadi sekali besok pagi | ganti `scheduleDailyReminder` di `lib/notificationService.ts`:166–176 menjadi trigger `DATE` dengan `date` besok 09.00 |
 | Matikan suara notifikasi foreground | `lib/notificationService.ts`:16 `shouldPlaySound: false` |
-| Matikan getaran di kanal | `lib/notificationService.ts`:38–42 hapus/set `vibrationPattern` & `enableVibrate: false` |
-| Ubah payload contoh push remote di layar | `app/notifications.tsx`:203 |
+| Matikan getaran kanal Android | `lib/notificationService.ts`:38–42 set `enableVibrate: false` / hapus `vibrationPattern` |
 | Ganti warna aksen notifikasi Android | `app.json`:31 (`color`) dan `lightColor` di `lib/notificationService.ts`:29, 39 |
-| Tambah item meja/menu ke whitelist route `(info)/...` | `ALLOWED_SCREENS` di `lib/notificationService.ts`:155 |
+| Konfirmasi pesanan baru juga minta izin | ganti `hasNotificationPermission` di `notifyNewOrder` jadi `ensureNotificationPermission` |
+| Hapus fitur pengingat pengambilan | hapus panggilan `ensurePickupReminder` di `notifyOrderStatusChanged` (baris 56) dan kartu di `app/orders/[id].tsx`:91–124 |
 
 ---
 
 ## 10. Hal yang perlu dipelajari sebelum demo
 
-1. Jelaskan alur notifikasi instan dari tombol ditekan sampai banner muncul (izin → kanal → schedule → handler → listener).
-2. Jelaskan beda `TIME_INTERVAL` dan `DAILY`, dan kenapa `repeats` tidak ada di trigger harian SDK 58.
-3. Jelaskan kenapa `notificationId` harus disimpan dan beda `cancelScheduledNotificationAsync(id)` vs `cancelAllScheduledNotificationsAsync()`.
-4. Sebutkan 4 langkah `registerForPushNotificationsAsync` dan kenapa `projectId` + perangkat fisik + kanal Android diperlukan.
-5. Jelaskan beda `addNotificationReceivedListener` vs `addNotificationResponseReceivedListener` vs `getLastNotificationResponse()` (foreground / background tap / cold start).
-6. Jelaskan aturan `routeToNotificationScreen` dan kenapa ada whitelist + fallback.
-7. Jelaskan kenapa Expo Go Android tidak bisa push remote sejak SDK 53 dan apa solusinya (development build + FCM / iOS).
-8. Latihan tanpa AI: ubah jeda pengingat, ubah isi notifikasi Admin, dan tambah satu route ke payload — lalu pastikan `npx tsc --noEmit` tetap bersih.
+1. Jelaskan alur pesanan baru → notifikasi lokal instan (dan kenapa tidak memaksa prompt izin).
+2. Jelaskan alur Admin ubah status → remote push via token → fallback lokal, dan kenapa status tetap tersimpan walau notifikasi gagal.
+3. Jelaskan pengingat pengambilan: kapan dijadwalkan, kenapa `DAILY`, di mana `notificationId` disimpan, dan bagaimana membatalkannya (satu ID, bukan semua).
+4. Sebutkan 4 langkah `registerForPushNotificationsAsync`, ke mana token disimpan (perangkat + `user_metadata.expo_push_token`), dan ke mana token dipakai (`sendRemotePushAsync`, salin untuk `expo.dev/notifications`).
+5. Jelaskan beda `addNotificationReceivedListener`, `addNotificationResponseReceivedListener`, dan `getLastNotificationResponse()`; peran `handledResponseId`, `pendingPayload`, dan `clearLastNotificationResponse()`.
+6. Jelaskan aturan `routeToNotificationScreen` + whitelist + fallback + penanganan "Pesanan tidak ditemukan".
+7. Jelaskan batasan Expo Go Android vs iOS untuk push remote dan solusinya (development build + FCM / iOS + projectId).
+8. Latihan tanpa AI: ubah jam pengingat, ubah teks status salah satu status, tambah satu route ke payload, lalu pastikan `npx tsc --noEmit` tetap bersih.

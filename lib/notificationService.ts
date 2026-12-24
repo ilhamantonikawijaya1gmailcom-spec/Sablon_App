@@ -46,6 +46,16 @@ export async function ensureAndroidChannel(): Promise<void> {
 const isGranted = (p: Notifications.NotificationPermissionsStatus) =>
   p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 
+// Cek izin tanpa memunculkan prompt.
+export async function hasNotificationPermission(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    return isGranted(await Notifications.getPermissionsAsync());
+  } catch {
+    return false;
+  }
+}
+
 // Minta izin notifikasi sekali; dipakai notifikasi lokal maupun token push.
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
@@ -122,16 +132,35 @@ export async function sendLocalNotification(content: NotificationContent): Promi
   });
 }
 
-export async function scheduleReminder(seconds: number, content: NotificationContent): Promise<string> {
-  return Notifications.scheduleNotificationAsync({
-    content: buildContent(content),
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds,
-      repeats: false,
-      channelId: ORDER_CHANNEL_ID,
-    },
-  });
+export type RemotePushResult = { ok: boolean; message?: string };
+
+type ExpoPushTicket = { status: 'ok' | 'error'; id?: string; message?: string; details?: { error?: string } };
+
+// Kirim push jarak jauh lewat Expo Push Service (di aplikasi nyata peran ini dipegang backend).
+export async function sendRemotePushAsync(token: string, content: NotificationContent): Promise<RemotePushResult> {
+  if (Platform.OS === 'web') return { ok: false, message: 'Push jarak jauh tidak didukung di web.' };
+  try {
+    const res = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: token,
+        title: content.title,
+        body: content.body,
+        data: content.data ?? {},
+        sound: 'default',
+        priority: 'high',
+        channelId: ORDER_CHANNEL_ID,
+      }),
+    });
+    if (!res.ok) return { ok: false, message: `Expo Push Service membalas HTTP ${res.status}.` };
+    const json = (await res.json()) as { data?: ExpoPushTicket | ExpoPushTicket[] };
+    const ticket = Array.isArray(json.data) ? json.data[0] : json.data;
+    if (ticket?.status === 'ok') return { ok: true };
+    return { ok: false, message: ticket?.message ?? ticket?.details?.error ?? 'Push ditolak Expo Push Service.' };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 export async function scheduleDailyReminder(hour: number, minute: number, content: NotificationContent): Promise<string> {
@@ -152,7 +181,7 @@ export async function cancelNotification(id: string): Promise<void> {
 
 // --- Payload routing (dipanggil dari listener di app/_layout.tsx) ---
 
-const ALLOWED_SCREENS = ['/', '/orders', '/notifications', '/admin', '/inspirasi', '/bantuan', '/cabang'] as const;
+const ALLOWED_SCREENS = ['/', '/orders', '/notifications', '/admin', '/inspirasi', '/bantuan'] as const;
 
 type NotificationRouter = {
   push: (href: Href) => void;

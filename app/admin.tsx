@@ -3,7 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import Btn from '@/components/Btn';
 import OrderCard from '@/components/OrderCard';
-import { ensureNotificationPermission, sendLocalNotification } from '@/lib/notificationService';
+import { notifyOrderStatusChanged } from '@/services/orderNotifications';
 import { getOrders, updateOrderStatus } from '@/services/orderStorage';
 import { Order, STATUS_FLOW, STATUS_LABEL } from '@/types/order';
 import { s } from '@/utils/theme';
@@ -25,15 +25,9 @@ export default function AdminScreen() {
     if (!next) return;
     await updateOrderStatus(o.id, next);
     load();
-    // Notifikasi lokal saat status berubah; payload mengarah ke detail pesanan saat diketuk.
+    // Kabari pelanggan: remote push (bila token terdaftar) / notifikasi lokal + pengingat saat selesai.
     try {
-      if (await ensureNotificationPermission()) {
-        await sendLocalNotification({
-          title: `Pesanan ${o.id} diperbarui`,
-          body: `Status sekarang: ${STATUS_LABEL[next]}`,
-          data: { screen: '/orders/[id]', orderId: o.id },
-        });
-      }
+      await notifyOrderStatusChanged(o.id, next);
     } catch {
       // Notifikasi gagal tidak boleh menggagalkan perubahan status pesanan.
     }
