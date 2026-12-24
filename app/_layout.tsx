@@ -1,15 +1,18 @@
-import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { DraftProvider } from '@/context/DraftContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { publishReceived, routeToNotificationScreen } from '@/lib/notificationService';
 import { C } from '@/utils/theme';
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const handledResponseId = useRef<string | null>(null);
 
   useEffect(() => {
     if (isLoading) return;
@@ -21,7 +24,35 @@ function RootLayoutNav() {
     } else if (user && inAuthGroup) {
       router.replace('/');
     }
-  }, [user, isLoading, segments]);
+  }, [user, isLoading, segments, router]);
+
+  // Penerima notifikasi (foreground) + respons ketukan (app hidup: foreground/background).
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const receivedSub = Notifications.addNotificationReceivedListener(publishReceived);
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const { identifier, content } = response.notification.request;
+      handledResponseId.current = identifier;
+      routeToNotificationScreen(content.data, router);
+      Notifications.clearLastNotificationResponse();
+    });
+    return () => {
+      receivedSub.remove();
+      responseSub.remove();
+    };
+  }, [router]);
+
+  // Cold start: aplikasi dibuka dari notifikasi yang diketuk saat app mati.
+  useEffect(() => {
+    if (Platform.OS === 'web' || isLoading || !user) return;
+    const last = Notifications.getLastNotificationResponse();
+    if (!last) return;
+    const { identifier, content } = last.notification.request;
+    if (handledResponseId.current === identifier) return;
+    handledResponseId.current = identifier;
+    routeToNotificationScreen(content.data, router);
+    Notifications.clearLastNotificationResponse();
+  }, [isLoading, user, router]);
 
   if (isLoading) {
     return (
@@ -54,10 +85,12 @@ function RootLayoutNav() {
         <Stack.Screen name="orders/index" options={{ title: 'Pesanan Saya' }} />
         <Stack.Screen name="orders/[id]" options={{ title: 'Detail Pesanan' }} />
         <Stack.Screen name="admin" options={{ title: 'Admin' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifikasi' }} />
         <Stack.Screen name="inspirasi/index" options={{ title: 'Inspirasi Kaos' }} />
         <Stack.Screen name="inspirasi/[id]" options={{ title: 'Detail Inspirasi' }} />
         {/* Route group (info) tidak muncul di URL: tetap /bantuan. Dibuka sebagai modal, header diatur layout bantuan sendiri. */}
         <Stack.Screen name="(info)/bantuan" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="(info)/cabang" options={{ presentation: 'modal', headerShown: false }} />
       </Stack>
     </>
   );

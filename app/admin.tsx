@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import Btn from '@/components/Btn';
 import OrderCard from '@/components/OrderCard';
+import { ensureNotificationPermission, sendLocalNotification } from '@/lib/notificationService';
 import { getOrders, updateOrderStatus } from '@/services/orderStorage';
 import { Order, STATUS_FLOW, STATUS_LABEL } from '@/types/order';
 import { s } from '@/utils/theme';
@@ -21,7 +22,21 @@ export default function AdminScreen() {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const advance = async (o: Order) => {
     const next = STATUS_FLOW[STATUS_FLOW.indexOf(o.status) + 1];
-    if (next) { await updateOrderStatus(o.id, next); load(); }
+    if (!next) return;
+    await updateOrderStatus(o.id, next);
+    load();
+    // Notifikasi lokal saat status berubah; payload mengarah ke detail pesanan saat diketuk.
+    try {
+      if (await ensureNotificationPermission()) {
+        await sendLocalNotification({
+          title: `Pesanan ${o.id} diperbarui`,
+          body: `Status sekarang: ${STATUS_LABEL[next]}`,
+          data: { screen: '/orders/[id]', orderId: o.id },
+        });
+      }
+    } catch {
+      // Notifikasi gagal tidak boleh menggagalkan perubahan status pesanan.
+    }
   };
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad}>

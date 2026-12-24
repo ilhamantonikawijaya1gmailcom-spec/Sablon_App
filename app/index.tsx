@@ -57,8 +57,14 @@ export default function HomeScreen() {
       <Link href="/orders" asChild>
         <Btn title="Pesanan Saya" ghost />
       </Link>
+      <Link href="/notifications" asChild>
+        <Btn title="Notifikasi" ghost />
+      </Link>
       <Link href="/bantuan" asChild>
         <Btn title="Bantuan" ghost />
+      </Link>
+      <Link href="/cabang" asChild>
+        <Btn title="Cabang" ghost />
       </Link>
 
       <View style={{ marginTop: 32, alignItems: 'center' }}>
