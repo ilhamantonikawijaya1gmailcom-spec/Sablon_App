@@ -68,9 +68,9 @@ Pada aplikasi ini **hanya satu** library Device Access dari modul yang dipakai, 
 | Membaca dimensi gambar | `components/DesignUploader.tsx`:55–57 | `Image.getSize(uri, (w,h)=>…)` lewat helper `getImageSize` (picker tidak memberi width/height) |
 | Tombol *Pilih File Desain* | `components/DesignUploader.tsx`:70 | `onPress={pick}` memicu `pick()` |
 | Import `expo-haptics` | `app/order-confirmation.tsx`:3 | `import * as Haptics from 'expo-haptics'` |
-| Haptics saat tombol ditekan | `app/order-confirmation.tsx`:125 | `Haptics.impactAsync(ImpactFeedbackStyle.Medium)` |
-| Haptics notifikasi sukses | `app/order-confirmation.tsx`:146 | `Haptics.notificationAsync(NotificationFeedbackType.Success)` |
-| Haptics notifikasi gagal | `app/order-confirmation.tsx`:152 | `Haptics.notificationAsync(NotificationFeedbackType.Error)` |
+| Haptics saat tombol ditekan | `app/order-confirmation.tsx`:122 | `Haptics.impactAsync(ImpactFeedbackStyle.Medium)` |
+| Haptics notifikasi sukses | `app/order-confirmation.tsx`:141 | `Haptics.notificationAsync(NotificationFeedbackType.Success)` |
+| Haptics notifikasi gagal | `app/order-confirmation.tsx`:147 | `Haptics.notificationAsync(NotificationFeedbackType.Error)` |
 
 ---
 
@@ -147,7 +147,7 @@ Kemampuan aplikasi memakai fitur perangkat (file, getaran) lewat API/library nat
 `expo-document-picker`, dipakai di `components/DesignUploader.tsx` pada tombol **Pilih File Desain** (baris 38 `getDocumentAsync`).
 
 **3. Library Device Access tambahan apa yang dipakai, dan di mana?**
-`expo-haptics`, dipakai di `app/order-confirmation.tsx`: getar saat tombol **Kirim Pesanan** ditekan (baris 125), plus getar notifikasi sukses/gagal (baris 146, 152).
+`expo-haptics`, dipakai di `app/order-confirmation.tsx`: getar saat tombol **Kirim Pesanan** ditekan (baris 122), plus getar notifikasi sukses/gagal (baris 141, 147).
 
 **4. Kenapa document picker tidak butuh izin runtime?**
 Karena ia memakai UI bawaan sistem (iOS `UIDocumentPickerViewController`, Android Storage Access Framework) yang sudah mengatur akses file; pengguna memilih file secara eksplisit sehingga tidak perlu prompt izin manual.
@@ -185,8 +185,8 @@ Tidak. Haptic dipanggil tanpa `await` (fire-and-forget) di awal `submit()`, sehi
 | Ubah teks tombol | teks `'Pilih File Desain'` / `'Ganti File Desain'` di `components/DesignUploader.tsx` (`dropTitle`) |
 | Izinkan semua tipe file | ganti `type: 'image/*'` menjadi `'*/*'` di `components/DesignUploader.tsx`:39 |
 | Izinkan pilih banyak file | `multiple: true`, lalu iterasi `res.assets` |
-| Ganti jenis getar saat tekan | `Haptics.ImpactFeedbackStyle.Light` / `Heavy` di `app/order-confirmation.tsx`:125 |
-| Hapus getar sukses | hapus baris `notificationAsync(Success)` di `app/order-confirmation.tsx`:146 |
+| Ganti jenis getar saat tekan | `Haptics.ImpactFeedbackStyle.Light` / `Heavy` di `app/order-confirmation.tsx`:122 |
+| Hapus getar sukses | hapus baris `notificationAsync(Success)` di `app/order-confirmation.tsx`:141 |
 | Tambah getar saat tambah/kurangi quantity | panggil `Haptics.selectionAsync()` di handler `−`/`+` |
 | Ganti library tambahan | ganti `expo-haptics` dengan mis. `expo-battery`, `expo-clipboard`, `expo-sensors` |
 | Kembalikan thumbnail lebih kecil | ubah `width/height` pada style `previewImg`/`previewBox` (112×112) di `components/DesignUploader.tsx` |

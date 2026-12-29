@@ -1,11 +1,10 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
 import DisplayTitle from '@/components/DisplayTitle';
 import ErrorMessage from '@/components/ErrorMessage';
 import Loading from '@/components/Loading';
-import LocationPreview from '@/components/LocationPreview';
 import { getOrderSideDesigns, OrderMockupList } from '@/components/MockupViewer';
 import { fmtDate } from '@/components/OrderCard';
 import Screen from '@/components/Screen';
@@ -22,7 +21,6 @@ import {
 import { colorLabel } from '@/data/shirtColors';
 import { getLastDesignUploadError, getOrder } from '@/services/orderStorage';
 import { Order } from '@/types/order';
-import { gmapsUrl, hasCoords } from '@/utils/maps';
 import { C, F, R, S, s } from '@/utils/theme';
 
 const REMINDER_TIME = `${String(PICKUP_REMINDER_HOUR).padStart(2, '0')}.${String(PICKUP_REMINDER_MINUTE).padStart(2, '0')}`;
@@ -153,19 +151,6 @@ export default function OrderDetailScreen() {
           last
         />
       </SpecList>
-
-      {hasCoords(o) && (
-        <>
-          <Text style={st.sectionLabel}>Lokasi Pengiriman</Text>
-          <LocationPreview value={{ latitude: o.latitude, longitude: o.longitude }} />
-          <Btn
-            title="Buka di Google Maps"
-            ghost
-            onPress={() => { Linking.openURL(gmapsUrl(o.latitude, o.longitude)).catch(() => {}); }}
-            style={{ marginTop: S.md }}
-          />
-        </>
-      )}
 
       <Text style={st.sectionLabel}>Status</Text>
       <StatusTimeline status={o.status} />

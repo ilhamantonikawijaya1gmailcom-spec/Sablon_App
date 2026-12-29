@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import Btn from '@/components/Btn';
 import DisplayTitle from '@/components/DisplayTitle';
-import LocationPicker from '@/components/LocationPicker';
 import MockupViewer from '@/components/MockupViewer';
 import Screen from '@/components/Screen';
 import ScreenHeader from '@/components/ScreenHeader';
@@ -59,8 +58,6 @@ export default function OrderConfirmationScreen() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState<Field | null>(null);
-  // Titik lokasi pengiriman yang dipilih lewat peta (opsional).
-  const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   // Desain per sisi: depan saja, belakang saja, atau keduanya.
   const designs = draft.designs ?? emptyDraft.designs;
   const toOrderSide = (sd: SideDesign): OrderSideDesign | null =>
@@ -139,8 +136,6 @@ export default function OrderConfirmationScreen() {
         mockupData: { templateId: tpl.id, x: primary.x, y: primary.y, scale: primary.scale, designWidth: primary.designWidth, designHeight: primary.designHeight },
         designSide: primarySide,
         designs: orderDesigns,
-        latitude: location?.latitude,
-        longitude: location?.longitude,
       });
       // getar sukses
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -293,8 +288,6 @@ export default function OrderConfirmationScreen() {
             onBlur={() => onFieldBlur('address')}
           />
         </View>
-
-        <LocationPicker value={location} onChange={setLocation} />
 
         <Text style={st.groupLabel}>Catatan</Text>
         <View onLayout={(e) => { fieldY.current.notes = e.nativeEvent.layout.y; }}>
