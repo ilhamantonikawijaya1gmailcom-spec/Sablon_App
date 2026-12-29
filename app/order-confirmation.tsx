@@ -99,10 +99,10 @@ export default function OrderConfirmationScreen() {
       notifyNewOrder(order.id).catch(() => {});
       reset();
       router.replace({ pathname: '/order-success', params: { id: order.id, wa: waOpened ? '1' : '0' } });
-    } catch {
+    } catch (e) {
       // getar gagal
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      setErr('Gagal menyimpan pesanan. Coba lagi.');
+      setErr(e instanceof Error ? `Gagal menyimpan pesanan: ${e.message}` : 'Gagal menyimpan pesanan. Coba lagi.');
       setBusy(false);
     }
   };

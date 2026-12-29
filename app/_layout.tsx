@@ -6,6 +6,8 @@ import { StatusBar } from 'expo-status-bar';
 import { DraftProvider } from '@/context/DraftContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { publishReceived, routeToNotificationScreen } from '@/lib/notificationService';
+import { notifyOrderUpdate } from '@/services/orderNotifications';
+import { subscribeToUserOrders } from '@/services/orderStorage';
 import { C } from '@/utils/theme';
 
 // RBAC: route khusus admin dan route khusus pelanggan.
@@ -23,6 +25,19 @@ function RootLayoutNav() {
   useEffect(() => {
     userRef.current = user;
   }, [user]);
+
+  // Realtime lintas HP: saat Admin mengubah status pesanan dari perangkat lain, pelanggan
+  // langsung menerima notifikasi lokal ("Pesanan Disetujui Admin", "Proses Sablon", dst).
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId || isAdmin) return;
+    const unsubscribe = subscribeToUserOrders(userId, (event) => {
+      if (event.type === 'UPDATE' && event.order) {
+        notifyOrderUpdate(event.order.id, event.order.status).catch(() => {});
+      }
+    });
+    return unsubscribe;
+  }, [userId, isAdmin]);
 
   useEffect(() => {
     if (isLoading) return;

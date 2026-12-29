@@ -1,6 +1,7 @@
 import {
   cancelNotification,
   ensureNotificationPermission,
+  hasNotificationPermission,
   scheduleDailyReminder,
   sendLocalNotification,
   sendRemotePushAsync,
@@ -50,6 +51,32 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
     body: `Pesanan ${orderId} sudah masuk. Kami kabari saat Admin menyetujui desainnya.`,
     data: { ...orderPayload(orderId), type: 'new_order' },
   });
+}
+
+// Dipanggil di HP pelanggan saat Supabase Realtime mendeteksi status pesanan diubah Admin
+// (mis. "Design Dicek" = admin sudah mengiyakan desain). Tidak memunculkan prompt izin;
+// izin sudah diminta otomatis di beranda.
+export async function notifyOrderUpdate(orderId: string, status: OrderStatus): Promise<boolean> {
+  if (!(await hasNotificationPermission())) return false;
+  if (status === 'completed') await ensurePickupReminder(orderId).catch(() => {});
+  const msg = STATUS_MESSAGE[status];
+  await sendLocalNotification({
+    title: msg.title,
+    body: msg.body(orderId),
+    data: { ...orderPayload(orderId), type: 'order_status', status },
+  });
+  return true;
+}
+
+// Notifikasi di HP admin saat ada pesanan baru masuk dari HP pelanggan (Realtime INSERT).
+export async function notifyAdminNewOrder(orderId: string, customerName: string, shirtModel: string): Promise<boolean> {
+  if (!(await hasNotificationPermission())) return false;
+  await sendLocalNotification({
+    title: 'Pesanan Baru Masuk',
+    body: `${customerName} memesan ${shirtModel} (${orderId}). Cek Dashboard Admin.`,
+    data: { screen: '/admin', orderId, type: 'new_order_admin' },
+  });
+  return true;
 }
 
 // Dipanggil Admin saat status berubah (mis. menyetujui desain): kirim remote push bila

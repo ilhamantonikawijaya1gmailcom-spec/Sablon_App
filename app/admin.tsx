@@ -1,11 +1,11 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
 import OrderCard from '@/components/OrderCard';
 import { useAuth } from '@/context/AuthContext';
-import { notifyOrderStatusChanged } from '@/services/orderNotifications';
-import { getOrders, updateOrderStatus } from '@/services/orderStorage';
+import { notifyAdminNewOrder } from '@/services/orderNotifications';
+import { getOrders, subscribeToAllOrders, updateOrderStatus } from '@/services/orderStorage';
 import { Order, STATUS_FLOW, STATUS_LABEL } from '@/types/order';
 import { s } from '@/utils/theme';
 import { ADMIN_WA_NUMBER, contactCustomerWhatsApp, normalizeWaPhone } from '@/utils/whatsapp';
@@ -23,6 +23,20 @@ export default function AdminScreen() {
     getOrders().then(setOrders);
   }, [isAdmin]);
   useFocusEffect(load);
+
+  // Realtime: pesanan baru dari HP pelanggan atau perubahan status langsung memperbarui dashboard
+  // tanpa perlu kembali ke halaman/tarik refresh. Notifikasi lokal muncul saat ada pesanan baru.
+  useEffect(() => {
+    if (!isAdmin) return;
+    const unsubscribe = subscribeToAllOrders((event) => {
+      load();
+      if (event.type === 'INSERT' && event.order) {
+        const o = event.order;
+        notifyAdminNewOrder(o.id, o.customerName, o.shirtModel).catch(() => {});
+      }
+    });
+    return unsubscribe;
+  }, [isAdmin, load]);
 
   // useMemo: ringkasan jumlah pesanan per status, hanya dihitung ulang saat `orders` berubah.
   const summary = useMemo(
@@ -46,23 +60,17 @@ export default function AdminScreen() {
   const advance = async (o: Order) => {
     const next = STATUS_FLOW[STATUS_FLOW.indexOf(o.status) + 1];
     if (!next) return;
-    await updateOrderStatus(o.id, next);
-    load();
-    // Kabari pelanggan: remote push (bila token terdaftar) / notifikasi lokal + pengingat saat selesai.
-    // Notifikasi gagal tidak boleh menggagalkan perubahan status pesanan.
-    let channel: 'push' | 'local' | 'none' = 'none';
-    let notifError = '';
     try {
-      channel = await notifyOrderStatusChanged(o.id, next);
+      // Status disimpan ke database Supabase; pelanggan di HP lain menerima perubahan lewat Realtime
+      // dan notifikasi lokal "Pesanan Disetujui Admin" / status terbaru di perangkatnya.
+      await updateOrderStatus(o.id, next);
+      load();
+      setStatusMsg(
+        `Status ${o.id} → ${STATUS_LABEL[next]}. Tersimpan di database; pelanggan menerima notifikasi otomatis di HP-nya.`,
+      );
     } catch (err) {
-      notifError = err instanceof Error ? err.message : String(err);
-      console.warn('[admin] notifikasi gagal:', notifError);
+      setStatusMsg(`Gagal mengubah status ${o.id}: ${err instanceof Error ? err.message : String(err)}`);
     }
-    setStatusMsg(
-      channel === 'none'
-        ? `Status ${o.id} → ${STATUS_LABEL[next]}. Notifikasi belum terkirim${notifError ? ` (${notifError})` : ': izin notifikasi belum aktif.'}`
-        : `Status ${o.id} → ${STATUS_LABEL[next]}. Notifikasi "${STATUS_LABEL[next]}" terkirim ke perangkat pelanggan.`,
-    );
   };
 
   const contactCustomer = async (o: Order) => {
