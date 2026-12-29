@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { shirtColorLabel } from '../data/kaos';
 import { Order } from '../types/order';
-import { s } from '../utils/theme';
+import { C, s } from '../utils/theme';
+import { orderMapsUrl } from '../utils/whatsapp';
 import { OrderMockup } from './MockupViewer';
 import OrderStatus from './OrderStatus';
 
@@ -15,6 +16,11 @@ export default function OrderCard({ order, onPress, children, showOwner }: {
   children?: React.ReactNode;
   showOwner?: boolean;
 }) {
+  const mapsUrl = orderMapsUrl(order);
+  const openMaps = (e: { stopPropagation?: () => void }) => {
+    e.stopPropagation?.();
+    if (mapsUrl) Linking.openURL(mapsUrl).catch(() => {});
+  };
   return (
     <Pressable onPress={onPress} style={s.card}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -28,7 +34,20 @@ export default function OrderCard({ order, onPress, children, showOwner }: {
           <Text style={s.sub}>
             {order.shirtModel} · {shirtColorLabel(order.shirtColor)} · {order.size} · x{order.quantity}
           </Text>
-          <Text style={[s.sub, { marginBottom: 6 }]}>{fmtDate(order.createdAt)}</Text>
+          {!!order.address && (
+            <Text style={s.sub} numberOfLines={2}>Alamat: {order.address}</Text>
+          )}
+          {!!mapsUrl && (
+            <Pressable onPress={openMaps} hitSlop={6} accessibilityRole="link">
+              <Text style={{ color: C.accent, fontSize: 13, fontWeight: '700', marginTop: 2 }}>
+                Lihat Lokasi di Google Maps
+              </Text>
+              <Text style={[s.sub, { fontSize: 12 }]} numberOfLines={1}>
+                {Number(order.latitude).toFixed(6)}, {Number(order.longitude).toFixed(6)}
+              </Text>
+            </Pressable>
+          )}
+          <Text style={[s.sub, { marginTop: 4, marginBottom: 6 }]}>{fmtDate(order.createdAt)}</Text>
           <OrderStatus status={order.status} />
         </View>
       </View>

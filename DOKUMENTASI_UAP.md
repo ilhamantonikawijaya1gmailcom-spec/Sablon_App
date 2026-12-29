@@ -103,6 +103,7 @@ export function getJson<T>(url: string): Promise<T> {
 
 - **expo-document-picker**: memilih gambar desain kustom (PNG/JPG/WebP/SVG, maksimal 10 MB) di Studio Sablon; di native berkas dibaca via `expo-file-system/legacy`.
 - **Pustaka perangkat lain**: `expo-video` (video putar 360° kaos), `expo-haptics` (getaran saat kirim pesanan), `expo-file-system` + `expo-sharing` (menyimpan pratinjau 800×800 dan membagikan PNG), `expo-clipboard` (salin token/ID), `expo-device` (deteksi perangkat fisik untuk push token), `expo-notifications`.
+- **Peta OpenStreetMap (`react-native-webview` + Leaflet)**: `components/PetaOsm.tsx` (native) / `PetaOsm.web.tsx` (iframe web) merender peta gratis tanpa API key. Ketuk peta / geser marker mengirim koordinat lewat `window.ReactNativeWebView.postMessage`; aplikasi memindahkan pin lewat `injectJavaScript`. `expo-location` dipakai tombol "Pakai Lokasi Saya" (izin lokasi foreground). Koordinat `latitude`/`longitude` disimpan di `public.orders` dan ditampilkan sebagai tautan Google Maps untuk Admin.
 - **Dokumen PDF**: dokumen ini (`DOKUMENTASI_UAP.pdf`, 8 halaman) mendokumentasikan alur logika kode dan disimpan di repositori GitHub.
 
 ## 7. Modul 6 — Push Notifications

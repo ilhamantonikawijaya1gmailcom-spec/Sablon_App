@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, ScrollView, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
 import { OrderMockup } from '@/components/MockupViewer';
 import { fmtDate } from '@/components/OrderCard';
@@ -17,7 +17,7 @@ import {
 import { getOrder } from '@/services/orderStorage';
 import { Order } from '@/types/order';
 import { s } from '@/utils/theme';
-import { contactCustomerWhatsApp, sendOrderToAdminWhatsApp } from '@/utils/whatsapp';
+import { contactCustomerWhatsApp, orderMapsUrl, sendOrderToAdminWhatsApp } from '@/utils/whatsapp';
 
 const REMINDER_TIME = `${String(PICKUP_REMINDER_HOUR).padStart(2, '0')}.${String(PICKUP_REMINDER_MINUTE).padStart(2, '0')}`;
 
@@ -102,13 +102,27 @@ export default function OrderDetailScreen() {
   const row = (k: string, v: string) => <Text style={s.txt}><Text style={{ color: '#9A9AA2' }}>{k}: </Text>{v || '-'}</Text>;
   const m = o.mockupData;
   const isStudio = m.mode === 'studio';
+  const mapsUrl = orderMapsUrl(o);
+  const coordText = mapsUrl && typeof o.latitude === 'number' && typeof o.longitude === 'number'
+    ? `${o.latitude.toFixed(6)}, ${o.longitude.toFixed(6)}`
+    : '';
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad}>
       <OrderMockup order={o} />
       <View style={[s.card, { marginTop: 14 }]}>
         {row('Order ID', o.id)}{row('Tanggal', fmtDate(o.createdAt))}{row('Customer', `${o.customerName} (${o.phone})`)}
         {row('Akun', o.userEmail || '-')}
-        {row('Alamat', o.address)}{row('Model', o.shirtModel)}{row('Warna', shirtColorLabel(o.shirtColor))}
+        {row('Alamat', o.address)}
+        {row('Lokasi', coordText || 'Belum ditandai di peta')}
+        {!!mapsUrl && (
+          <Btn
+            title="Buka Lokasi di Google Maps"
+            small
+            ghost
+            onPress={() => { Linking.openURL(mapsUrl).catch(() => {}); }}
+          />
+        )}
+        {row('Model', o.shirtModel)}{row('Warna', shirtColorLabel(o.shirtColor))}
         {row('Size', o.size)}{row('Quantity', String(o.quantity))}{row('Notes', o.notes)}
         {isStudio && row('Desain', m.designName || '-')}
         {isStudio && row('Tinta', m.inkLabel ? `${m.inkLabel}${m.inkMode ? ` (${m.inkMode})` : ''}` : '-')}

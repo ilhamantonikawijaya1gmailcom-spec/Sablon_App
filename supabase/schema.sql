@@ -11,6 +11,8 @@ create table if not exists public.orders (
   customer_name text not null,
   phone text not null,
   address text not null default '',
+  latitude double precision,
+  longitude double precision,
   notes text not null default '',
   shirt_model text not null,
   shirt_color text not null,
@@ -25,6 +27,10 @@ create table if not exists public.orders (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Migrasi untuk database yang sudah ada sebelumnya (peta lokasi pengiriman).
+alter table public.orders add column if not exists latitude double precision;
+alter table public.orders add column if not exists longitude double precision;
 
 create index if not exists orders_user_id_created_at_idx on public.orders (user_id, created_at desc);
 create index if not exists orders_created_at_idx on public.orders (created_at desc);

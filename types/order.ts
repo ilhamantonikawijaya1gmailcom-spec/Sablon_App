@@ -36,6 +36,9 @@ export type Order = {
   customerName: string;
   phone: string;
   address: string;
+  // Titik lokasi pengiriman yang dipilih pelanggan di peta OpenStreetMap (opsional untuk data lama).
+  latitude?: number | null;
+  longitude?: number | null;
   notes: string;
   shirtModel: string;
   shirtColor: OrderShirtColor;

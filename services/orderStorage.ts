@@ -17,6 +17,8 @@ type OrderRow = {
   customer_name: string;
   phone: string;
   address: string | null;
+  latitude: number | null;
+  longitude: number | null;
   notes: string | null;
   shirt_model: string;
   shirt_color: string;
@@ -35,6 +37,8 @@ const toOrder = (r: OrderRow): Order => ({
   customerName: r.customer_name,
   phone: r.phone,
   address: r.address ?? '',
+  latitude: r.latitude ?? null,
+  longitude: r.longitude ?? null,
   notes: r.notes ?? '',
   shirtModel: r.shirt_model,
   shirtColor: r.shirt_color as Order['shirtColor'],
@@ -147,6 +151,8 @@ export async function createOrder(data: Omit<Order, 'id' | 'status' | 'createdAt
     customer_name: data.customerName,
     phone: data.phone,
     address: data.address,
+    latitude: data.latitude ?? null,
+    longitude: data.longitude ?? null,
     notes: data.notes,
     shirt_model: data.shirtModel,
     shirt_color: data.shirtColor,

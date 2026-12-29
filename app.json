@@ -37,6 +37,12 @@
       "expo-video",
       "expo-sharing",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan Sablon App mengakses lokasi untuk menandai alamat pengiriman pesanan."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",

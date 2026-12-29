@@ -28,8 +28,22 @@ function formatOrderDate(iso: string): string {
 }
 
 // Isi pesan WhatsApp berisi seluruh data pesanan yang dikirim ke admin toko.
+// Tautan Google Maps untuk titik lokasi pengiriman (null bila pesanan tidak punya koordinat).
+export function orderMapsUrl(order: Pick<Order, 'latitude' | 'longitude'>): string | null {
+  const lat = order.latitude;
+  const lng = order.longitude;
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+}
+
 export function buildOrderWhatsAppMessage(order: Order): string {
   const m = order.mockupData;
+  const mapsUrl = orderMapsUrl(order);
+  const coord =
+    mapsUrl && typeof order.latitude === 'number' && typeof order.longitude === 'number'
+      ? ` (${order.latitude.toFixed(6)}, ${order.longitude.toFixed(6)})`
+      : '';
   const lines = [
     '*PESANAN BARU â€” SABLON APP*',
     `Order ID: ${order.id}`,
@@ -39,6 +53,7 @@ export function buildOrderWhatsAppMessage(order: Order): string {
     `Nama: ${order.customerName}`,
     `WhatsApp: ${order.phone}`,
     `Alamat: ${order.address || '-'}`,
+    `Lokasi Peta: ${mapsUrl ? `${mapsUrl}${coord}` : '-'}`,
     `Catatan: ${order.notes || '-'}`,
     '',
     '*Detail Pesanan*',

@@ -6,6 +6,7 @@ Aplikasi mobile **Expo / React Native** untuk memesan kaos sablon: pilih satu da
 
 - Katalog 8 warna kaos polos dengan video putar 360° (hover di web, ketuk di ponsel).
 - Studio Sablon: desain preset/kustom (PNG/JPG/WebP/SVG maks. 10 MB), posisi, skala, rotasi, kepekatan tinta, mode tinta otomatis (Screen/Multiply), ekspor PNG 800×800, pratinjau JPEG 800×800.
+- Input alamat dilengkapi **peta OpenStreetMap** (Leaflet di `react-native-webview`, gratis tanpa API key): pelanggan mengetuk peta / menggeser pin atau memakai GPS (`expo-location`) untuk menandai titik pengiriman. Koordinat tersimpan di database dan tampil sebagai tautan Google Maps di Dashboard Admin, detail pesanan, dan pesan WhatsApp Admin.
 - Pemesanan tersimpan di **database Supabase** (`public.orders` + Storage `order-designs`) sehingga bisa diakses lintas perangkat, lalu data pesanan dikirim ke WhatsApp Admin (`wa.me`).
 - Realtime lintas HP: pesanan baru langsung muncul di Dashboard Admin (+ notifikasi "Pesanan Baru Masuk"); perubahan status oleh Admin langsung memperbarui HP pelanggan (+ notifikasi lokal).
 - Pesanan Saya (hanya milik pelanggan sendiri, dibatasi RLS) & detail pesanan.
