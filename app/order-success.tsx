@@ -9,7 +9,7 @@ import { getOrderSideDesigns, OrderMockupList } from '@/components/MockupViewer'
 import OrderStatus from '@/components/OrderStatus';
 import Screen from '@/components/Screen';
 import SpecList, { SpecRow } from '@/components/SpecList';
-import { getOrder } from '@/services/orderStorage';
+import { getLastDesignUploadError, getOrder } from '@/services/orderStorage';
 import { Order } from '@/types/order';
 import { C, F, S, s } from '@/utils/theme';
 
@@ -46,6 +46,8 @@ export default function OrderSuccessScreen() {
     );
   }
   const sides = getOrderSideDesigns(o);
+  const localOnly = sides.some(({ design }) => !/^https?:\/\//i.test(design.designImage));
+  const uploadErr = getLastDesignUploadError();
   return (
     <Screen>
       <EyebrowLabel style={st.eyebrow}>(04) — PESANAN TERKIRIM</EyebrowLabel>
@@ -60,6 +62,13 @@ export default function OrderSuccessScreen() {
       </View>
 
       <OrderMockupList order={o} />
+
+      {localOnly && (
+        <Text style={[s.sub, st.uploadWarn]}>
+          Catatan: gambar desain gagal terunggah ke server sehingga hanya tampil di perangkat ini.
+          {uploadErr ? ` (${uploadErr})` : ''}
+        </Text>
+      )}
 
       <SpecList style={st.specs}>
         <SpecRow label="Status" value={<OrderStatus status={o.status} />} />
@@ -89,6 +98,7 @@ const st = StyleSheet.create({
     marginBottom: S.lg,
   },
   idVal: { fontFamily: F.monoMedium, fontSize: 15, color: C.ink, marginTop: 4 },
+  uploadWarn: { color: C.warning, marginTop: S.md },
   specs: { marginTop: S.xl },
   btn: { marginTop: S.xxl },
   btnGhost: { marginTop: S.sm },

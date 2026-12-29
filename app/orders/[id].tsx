@@ -19,7 +19,7 @@ import {
   PICKUP_REMINDER_MINUTE,
 } from '@/services/orderNotifications';
 import { colorLabel } from '@/data/shirtColors';
-import { getOrder } from '@/services/orderStorage';
+import { getLastDesignUploadError, getOrder } from '@/services/orderStorage';
 import { Order } from '@/types/order';
 import { C, F, R, S, s } from '@/utils/theme';
 
@@ -104,9 +104,18 @@ export default function OrderDetailScreen() {
     );
   }
   const sides = getOrderSideDesigns(o);
+  const localOnly = sides.some(({ design }) => !/^https?:\/\//i.test(design.designImage));
+  const uploadErr = getLastDesignUploadError();
   return (
     <Screen header={header}>
       <OrderMockupList order={o} />
+
+      {localOnly && (
+        <Text style={[s.sub, st.uploadWarn]}>
+          Gambar desain tidak tersedia untuk perangkat lain (belum terunggah ke server).
+          {uploadErr ? ` (${uploadErr})` : ''}
+        </Text>
+      )}
 
       <View style={st.titleBlock}>
         <DisplayTitle size="m">{o.shirtModel}</DisplayTitle>
@@ -185,6 +194,7 @@ export default function OrderDetailScreen() {
 }
 
 const st = StyleSheet.create({
+  uploadWarn: { color: C.warning, marginTop: S.md },
   titleBlock: { marginTop: S.xl, marginBottom: S.lg },
   orderId: {
     fontFamily: F.mono,

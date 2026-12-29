@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { Order, OrderSideDesign, OrderStatus } from '../types/order';
 
@@ -80,37 +81,67 @@ const extOf = (uri: string) => {
   return MIME[ext] ? ext : 'png';
 };
 
+// Error upload terakhir (untuk ditampilkan sebagai catatan di layar sukses/detail bila upload gagal).
+let lastUploadError = '';
+export const getLastDesignUploadError = () => lastUploadError;
+
 // Mengembalikan URL publik Storage; jika gagal, kembalikan uri asli agar pesanan tetap tersimpan.
 async function uploadDesignImage(uri: string, userId: string, side: SideKey): Promise<string> {
   if (!uri) return uri;
   if (/^https?:\/\//i.test(uri)) return uri; // sudah berupa URL publik
   const baseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim();
-  if (!baseUrl) return uri;
+  if (!baseUrl) {
+    lastUploadError = 'EXPO_PUBLIC_SUPABASE_URL kosong';
+    return uri;
+  }
+  const ext = extOf(uri);
+  const type = MIME[ext] ?? 'image/png';
+  const path = `${userId}/${Date.now()}-${side}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const uploadUrl = `${baseUrl}/storage/v1/object/${BUCKET}/${path}`;
+  const publicUrl = `${baseUrl}/storage/v1/object/public/${BUCKET}/${path}`;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token ?? '';
+  if (!token) {
+    lastUploadError = 'Sesi login tidak ditemukan';
+    return uri;
+  }
+  const headers = { Authorization: `Bearer ${token}`, 'x-upsert': 'true' };
+
+  // 1) Native (Android/iOS): upload multipart memakai expo-file-system (andal untuk file://).
+  if (Platform.OS !== 'web') {
+    try {
+      const FS = await import('expo-file-system/legacy');
+      const res = await FS.uploadAsync(uploadUrl, uri, {
+        httpMethod: 'POST',
+        uploadType: FS.FileSystemUploadType.MULTIPART,
+        fieldName: 'file',
+        mimeType: type,
+        headers,
+      });
+      if (res.status >= 200 && res.status < 300) return publicUrl;
+      lastUploadError = `uploadAsync ${res.status}: ${(res.body || '').slice(0, 140)}`;
+    } catch (e) {
+      lastUploadError = `uploadAsync: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+
+  // 2) Web: blob:/data: URL -> Blob. Native: cadangan FormData { uri, name, type }.
   try {
-    const ext = extOf(uri);
-    const type = MIME[ext] ?? 'application/octet-stream';
-    const path = `${userId}/${Date.now()}-${side}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const form = new FormData();
     if (/^(blob:|data:)/i.test(uri)) {
-      // Web: blob:/data: URL -> Blob asli
       const blob = await fetch(uri).then((r) => r.blob());
       form.append('file', blob, `design.${ext}`);
     } else {
-      // React Native: FormData menerima { uri, name, type } untuk file://
       form.append('file', { uri, name: `design.${ext}`, type } as unknown as Blob);
     }
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token ?? '';
-    const res = await fetch(`${baseUrl}/storage/v1/object/${BUCKET}/${path}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'x-upsert': 'true' },
-      body: form,
-    });
-    if (!res.ok) return uri;
-    return `${baseUrl}/storage/v1/object/public/${BUCKET}/${path}`;
-  } catch {
-    return uri;
+    const res = await fetch(uploadUrl, { method: 'POST', headers, body: form });
+    if (res.ok) return publicUrl;
+    const body = await res.text().catch(() => '');
+    lastUploadError = `${lastUploadError ? `${lastUploadError} | ` : ''}fetch ${res.status}: ${body.slice(0, 140)}`;
+  } catch (e) {
+    lastUploadError = `${lastUploadError ? `${lastUploadError} | ` : ''}${e instanceof Error ? e.message : String(e)}`;
   }
+  return uri;
 }
 
 // --- CRUD pesanan di Supabase ---
