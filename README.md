@@ -6,8 +6,9 @@ Aplikasi mobile **Expo / React Native** untuk memesan kaos sablon: pilih satu da
 
 - Katalog 8 warna kaos polos dengan video putar 360° (hover di web, ketuk di ponsel).
 - Studio Sablon: desain preset/kustom (PNG/JPG/WebP/SVG maks. 10 MB), posisi, skala, rotasi, kepekatan tinta, mode tinta otomatis (Screen/Multiply), ekspor PNG 800×800, pratinjau JPEG 800×800.
-- Pemesanan + kirim data pesanan ke WhatsApp Admin (`wa.me`) otomatis saat pesan.
-- Pesanan Saya (hanya milik pelanggan sendiri) & detail pesanan.
+- Pemesanan tersimpan di **database Supabase** (`public.orders` + Storage `order-designs`) sehingga bisa diakses lintas perangkat, lalu data pesanan dikirim ke WhatsApp Admin (`wa.me`).
+- Realtime lintas HP: pesanan baru langsung muncul di Dashboard Admin (+ notifikasi "Pesanan Baru Masuk"); perubahan status oleh Admin langsung memperbarui HP pelanggan (+ notifikasi lokal).
+- Pesanan Saya (hanya milik pelanggan sendiri, dibatasi RLS) & detail pesanan.
 - Dashboard Admin: semua pesanan, ringkasan status, ubah status, WhatsApp pelanggan.
 - Inspirasi kaos dari API eksternal + favorit (AsyncStorage).
 - Notifikasi lokal, pengingat harian, dan push token Expo.
@@ -30,6 +31,8 @@ EXPO_PUBLIC_ADMIN_WA_NUMBER=6285172159377
 ```
 
 `EXPO_PUBLIC_ADMIN_WA_NUMBER` adalah nomor WhatsApp Admin/toko tujuan kiriman data pesanan (format internasional tanpa `+`/spasi).
+
+Database: jalankan `supabase/schema.sql` di SQL Editor Supabase (atau lewat MCP) untuk membuat tabel `public.orders`, sequence nomor order, RLS, publikasi Realtime, dan bucket Storage `order-designs`. Pastikan akun admin memiliki `app_metadata.role = "admin"` (diatur lewat Dashboard Supabase / service role).
 
 ## Menjalankan
 

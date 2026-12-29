@@ -11,7 +11,7 @@ Sablon App adalah aplikasi pemesanan kaos sablon: pelanggan memilih satu dari 8 
 | Modul 1 — Custom function, loop, array of object, inline & external style | Terpenuhi | `data/kaos.ts`, `app/shirt-selection.tsx`, `utils/theme.ts`, `types/*.ts` |
 | Modul 2 — useState/useEffect, push/back/replace/setParams/Link, `_layout.tsx` + `<Stack.Screen>` | Terpenuhi | `app/_layout.tsx`, `app/orders/index.tsx`, `app/order-success.tsx` |
 | Modul 3 — fetch API eksternal ke interface, async custom & prebuilt, `.then()/.resolve()/.reject()` | Terpenuhi | `services/api.ts`, `services/productService.ts`, `app/inspirasi/*` |
-| Modul 4 — Penyimpanan persisten (AsyncStorage + Supabase) | Terpenuhi | `services/orderStorage.ts`, `services/favoriteService.ts`, `lib/supabase.ts` |
+| Modul 4 ? Penyimpanan persisten (Supabase PostgreSQL + Storage + AsyncStorage) | Terpenuhi | `services/orderStorage.ts`, `supabase/schema.sql`, `services/favoriteService.ts`, `lib/supabase.ts` |
 | Modul 5 — Device access (document-picker + pustaka lain) + PDF 5–10 halaman | Terpenuhi | `utils/studioFiles.ts`, `components/KaosSpinMedia.tsx`, `DOKUMENTASI_UAP.pdf` |
 | Modul 6 — Push notification lokal & remote | Terpenuhi | `lib/notificationService.ts`, `services/orderNotifications.ts`, `app/notifications.tsx` |
 | D — Sebelum login, sesudah login, RBAC Admin vs Pelanggan | Terpenuhi | `context/AuthContext.tsx`, `app/(auth)/login.tsx`, `app/_layout.tsx`, `app/admin.tsx` |
@@ -93,9 +93,11 @@ export function getJson<T>(url: string): Promise<T> {
 
 ## 5. Modul 4 — Penyimpanan Persisten
 
-- **AsyncStorage (lokal)**: `services/orderStorage.ts` menyimpan pesanan di key `sablon_orders_v1`; `services/favoriteService.ts` menyimpan favorit di `sablon_favorite_shirts_v1`; `services/notificationStorage.ts` menyimpan token push dan pengingat. Data tetap ada setelah aplikasi ditutup dan dibuka kembali.
+- **Supabase PostgreSQL (cloud, lintas perangkat)**: `services/orderStorage.ts` menyimpan dan membaca pesanan di tabel `public.orders` (skema lengkap di `supabase/schema.sql`). Nomor order (`#SB-0001` dst) dibuat oleh sequence database, gambar pratinjau diunggah ke Storage bucket publik `order-designs`. RLS: pelanggan hanya bisa insert/lihat pesanannya sendiri (`user_id = auth.uid()`), admin (`app_metadata.role = 'admin'`) bisa melihat semua pesanan dan mengubah status.
+- **AsyncStorage (lokal)**: `services/favoriteService.ts` menyimpan favorit di `sablon_favorite_shirts_v1`; `services/notificationStorage.ts` menyimpan token push dan pengingat. Data tetap ada setelah aplikasi ditutup dan dibuka kembali.
+- **Realtime lintas HP**: `subscribeToUserOrders` / `subscribeToAllOrders` berlangganan Supabase Realtime (`postgres_changes`). Saat admin mengubah status, HP pelanggan langsung menerima notifikasi lokal (mis. "Pesanan Disetujui Admin"); saat pelanggan membuat pesanan, Dashboard Admin langsung diperbarui dan menampilkan notifikasi "Pesanan Baru Masuk".
 - **Supabase Auth (cloud)**: `lib/supabase.ts` membuat client dengan adapter `expo-secure-store` (native) / `localStorage` (web). Sesi login dipulihkan otomatis oleh `AuthContext` saat aplikasi dibuka.
-- **Kepemilikan data**: setiap pesanan menyimpan `userId` dan `userEmail`; pelanggan hanya memuat pesanan dengan `userId` miliknya (`getOrdersForUser`).
+- **Kepemilikan data**: setiap pesanan menyimpan `user_id` dan `user_email`; pelanggan hanya memuat pesanan dengan `user_id` miliknya (`getOrdersForUser`), ditegakkan oleh RLS di database.
 
 ## 6. Modul 5 — Device Access
 
@@ -133,7 +135,7 @@ export function getJson<T>(url: string): Promise<T> {
 
 Saat pelanggan menekan **Kirim Pesanan** di `app/order-confirmation.tsx`:
 
-1. `createOrder()` menyimpan pesanan ke AsyncStorage (termasuk `userId`, `userEmail`, pratinjau 800×800, metadata desain & tinta).
+1. `createOrder()` mengunggah pratinjau 800?800 ke Supabase Storage lalu menyimpan pesanan ke tabel `public.orders` (termasuk `user_id`, `user_email`, URL gambar, metadata desain & tinta). Admin di perangkat lain langsung melihatnya lewat Realtime.
 2. `sendOrderToAdminWhatsApp(order)` membangun pesan berisi Order ID, tanggal, nama, nomor WhatsApp, alamat, catatan, model/warna/ukuran/jumlah kaos, nama desain, mode tinta, kepekatan, dan status.
 3. Nomor tujuan dinormalisasi (`08…` → `628…`) lalu membuka `https://wa.me/<EXPO_PUBLIC_ADMIN_WA_NUMBER>?text=<pesan>`.
    - Native (Android/iOS): `Linking.openURL(url)` membuka aplikasi WhatsApp dengan pesan siap kirim.
