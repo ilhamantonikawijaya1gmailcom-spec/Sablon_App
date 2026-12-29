@@ -26,8 +26,10 @@ Buat file `.env` di root proyek (tidak ikut di-commit):
 
 ```env
 EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<publishable-key-atau-anon-key>
 ```
+
+> Gunakan **Publishable key** (`sb_publishable_...`) atau **Legacy anon key** — **jangan** pakai Secret key (`sb_secret_...`): ditolak Supabase di browser dan tidak aman ditanam di APK karena bisa melewati RLS.
 
 ## Setup Database (Supabase)
 
