@@ -59,14 +59,20 @@ export async function hasNotificationPermission(): Promise<boolean> {
 // Minta izin notifikasi sekali; dipakai notifikasi lokal maupun token push.
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
+  // Pembuatan channel tidak boleh memblokir pengecekan izin (mis. Expo Go punya perilaku khusus).
   try {
     await ensureAndroidChannel();
+  } catch (err) {
+    console.warn('[notifications] gagal membuat channel:', err instanceof Error ? err.message : String(err));
+  }
+  try {
     const current = await Notifications.getPermissionsAsync();
     if (isGranted(current)) return true;
     if (!current.canAskAgain) return false;
     const requested = await Notifications.requestPermissionsAsync();
     return isGranted(requested);
-  } catch {
+  } catch (err) {
+    console.warn('[notifications] gagal cek izin:', err instanceof Error ? err.message : String(err));
     return false;
   }
 }

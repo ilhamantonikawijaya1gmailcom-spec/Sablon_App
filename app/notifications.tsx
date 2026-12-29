@@ -126,7 +126,7 @@ export default function NotificationSettingsScreen() {
         {!!token && (
           <>
             <Text style={[s.sub, { marginTop: 12 }]}>Token push perangkat ini:</Text>
-            <Text selectable style={[s.txt, mono, { marginTop: 4, backgroundColor: '#0B0B0C', padding: 10, borderRadius: 8 }]}>
+            <Text selectable style={[s.txt, mono, { marginTop: 4, backgroundColor: '#0F0F11', padding: 10, borderRadius: 8 }]}>
               {token}
             </Text>
             <Text style={[s.sub, { marginTop: 6 }]}>Terdaftar untuk akun: {user?.email ?? '-'}</Text>

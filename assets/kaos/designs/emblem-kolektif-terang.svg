@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 420" role="img" aria-label="Emblem Kolektif 08, tinta terang">
+  <defs>
+    <path id="arc-top" d="M 44 210 A 166 166 0 0 1 376 210"/>
+    <path id="arc-bottom" d="M 44 210 A 166 166 0 0 0 376 210"/>
+  </defs>
+  <g fill="none" stroke="#f2eee4">
+    <circle cx="210" cy="210" r="196" stroke-width="9"/>
+    <circle cx="210" cy="210" r="176" stroke-width="2.5"/>
+    <circle cx="210" cy="210" r="150" stroke-width="1.5"/>
+  </g>
+  <g fill="#f2eee4" font-family="Arial, Helvetica, sans-serif" font-weight="700">
+    <text font-size="24" letter-spacing="5">
+      <textPath href="#arc-top" startOffset="50%" text-anchor="middle">KOLEKTIF KAOS POLOS</textPath>
+    </text>
+    <text font-size="16.5" letter-spacing="3.6">
+      <textPath href="#arc-bottom" startOffset="50%" text-anchor="middle">DELAPAN WARNA · SATU POTONGAN</textPath>
+    </text>
+  </g>
+  <path d="M 112 205h-18M 308 205h18" fill="none" stroke="#f2eee4" stroke-width="3"/>
+  <text x="210" y="232" fill="#f2eee4" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="102" letter-spacing="-6" text-anchor="middle">08</text>
+  <text x="210" y="266" fill="#f2eee4" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="13.5" letter-spacing="4.2" text-anchor="middle">EDISI WARNA</text>
+</svg>

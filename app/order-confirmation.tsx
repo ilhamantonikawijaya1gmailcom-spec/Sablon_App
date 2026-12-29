@@ -4,19 +4,21 @@ import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { Image, ScrollView, Text, TextInput, View } from 'react-native';
 import Btn from '@/components/Btn';
-import MockupViewer from '@/components/MockupViewer';
+import { useAuth } from '@/context/AuthContext';
 import { useDraft } from '@/context/DraftContext';
-import { findTemplate } from '@/data/shirtTemplates';
+import { getKaosColor } from '@/data/kaos';
 import { notifyNewOrder } from '@/services/orderNotifications';
 import { createOrder } from '@/services/orderStorage';
+import { SHIRT_TYPE_LABEL } from '@/types/shirt';
 import { C, s } from '@/utils/theme';
+import { sendOrderToAdminWhatsApp } from '@/utils/whatsapp';
 
 type InputRef = React.ComponentRef<typeof TextInput>;
 
 export default function OrderConfirmationScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { draft, reset } = useDraft();
-  const tpl = findTemplate(draft.type, draft.color);
   const [qty, setQty] = useState(1);
   const [f, setF] = useState({ name: '', phone: '', address: '', notes: '' });
   const [err, setErr] = useState('');
@@ -24,58 +26,169 @@ export default function OrderConfirmationScreen() {
   // useRef: simpan referensi input agar tombol "Next" di keyboard bisa pindah fokus (tanpa re-render).
   const phoneRef = useRef<InputRef>(null);
   const addressRef = useRef<InputRef>(null);
-  if (!tpl || !draft.designUri || !draft.designSize || !draft.size) {
-    return <View style={[s.screen, s.pad]}><Text style={s.sub}>Data pesanan belum lengkap.</Text></View>;
+
+  // Ambil nilai draft ke variabel lokal agar penyempitan tipe tetap berlaku di dalam submit.
+  const type = draft.type;
+  const colorSlug = draft.color;
+  const size = draft.size;
+  const design = draft.design;
+  const previewUri = draft.previewUri;
+  const colorInfo = colorSlug ? getKaosColor(colorSlug) : undefined;
+
+  if (!type || !colorSlug || !size || !design || !previewUri || !colorInfo) {
+    return (
+      <View style={[s.screen, s.pad, { justifyContent: 'center' }]}>
+        <Text style={s.h2}>Data pesanan belum lengkap</Text>
+        <Text style={[s.sub, { marginBottom: 8 }]}>
+          Desain belum dikonfirmasi di Studio Sablon. Mulai lagi dari Katalog Kaos, lalu tekan “Lanjut Konfirmasi”.
+        </Text>
+        <Btn title="Kembali ke Katalog Kaos" onPress={() => router.replace('/shirt-selection')} />
+      </View>
+    );
   }
+
   const submit = async () => {
     // getar saat tombol ditekan
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     if (!f.name.trim()) return setErr('Nama wajib diisi.');
     if (!f.phone.trim()) return setErr('Nomor WhatsApp wajib diisi.');
-    setErr(''); setBusy(true);
+    setErr('');
+    setBusy(true);
     try {
       const order = await createOrder({
-        customerName: f.name.trim(), phone: f.phone.trim(), address: f.address.trim(), notes: f.notes.trim(),
-        shirtModel: tpl.name, shirtColor: tpl.color, shirtType: tpl.type, size: draft.size!, quantity: qty,
-        designImage: draft.designUri!,
-        mockupData: { templateId: tpl.id, x: draft.position.x, y: draft.position.y, scale: draft.scale, designWidth: draft.designSize!.w, designHeight: draft.designSize!.h },
+        customerName: f.name.trim(),
+        phone: f.phone.trim(),
+        address: f.address.trim(),
+        notes: f.notes.trim(),
+        shirtModel: `Kaos ${SHIRT_TYPE_LABEL[type]}`,
+        shirtColor: colorSlug,
+        shirtType: type,
+        size,
+        quantity: qty,
+        // Pesanan Studio Sablon: designImage & mockupUri menunjuk pratinjau 800 × 800 yang sama.
+        designImage: previewUri,
+        mockupUri: previewUri,
+        mockupData: {
+          templateId: `kaos-${colorSlug}-${type}`,
+          mode: 'studio',
+          x: design.x,
+          y: design.y,
+          scale: design.scale,
+          rot: design.rot,
+          opacity: design.opacity,
+          designWidth: design.width,
+          designHeight: design.height,
+          base: design.base,
+          colorName: colorInfo.name,
+          designId: design.id,
+          designName: design.name,
+          inkMode: design.inkMode,
+          inkLabel: design.inkLabel,
+          inkBlend: design.inkBlend,
+          filename: design.filename,
+        },
+        // Kepemilikan pesanan: dipakai RBAC (pelanggan hanya melihat pesanannya sendiri).
+        userId: user?.id,
+        userEmail: user?.email,
       });
+      // Langsung kirim data pesanan ke WhatsApp admin toko (wa.me dengan data siap kirim).
+      const waOpened = await sendOrderToAdminWhatsApp(order).catch(() => false);
       // getar sukses
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       // notifikasi lokal instan ke pelanggan (hanya dikirim bila izin notifikasi sudah aktif)
       notifyNewOrder(order.id).catch(() => {});
       reset();
-      router.replace({ pathname: '/order-success', params: { id: order.id } });
+      router.replace({ pathname: '/order-success', params: { id: order.id, wa: waOpened ? '1' : '0' } });
     } catch {
       // getar gagal
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      setErr('Gagal menyimpan pesanan. Coba lagi.'); setBusy(false);
+      setErr('Gagal menyimpan pesanan. Coba lagi.');
+      setBusy(false);
     }
   };
+
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const ph = C.sub;
+
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad} keyboardShouldPersistTaps="handled">
-      <MockupViewer template={tpl} designImage={draft.designUri} designSize={draft.designSize} position={draft.position} scale={draft.scale} size={draft.size} />
-      <View style={[s.card, { marginTop: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }]}>
-        <Image source={{ uri: draft.designUri }} style={{ width: 56, height: 56 }} resizeMode="contain" />
-        <View>
-          <Text style={s.txt}>{tpl.name}</Text>
-          <Text style={s.sub}>Size {draft.size}</Text>
+      <Image
+        source={{ uri: previewUri }}
+        style={{ width: '100%', aspectRatio: 1, borderRadius: 16, backgroundColor: C.card }}
+        resizeMode="cover"
+      />
+      <View style={[s.card, { marginTop: 14 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: 7,
+              backgroundColor: colorInfo.swatch,
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.3)',
+            }}
+          />
+          <Text style={[s.txt, { flex: 1, fontWeight: '700', fontSize: 15, marginBottom: 0 }]}>
+            {colorInfo.name} · {SHIRT_TYPE_LABEL[type]} · Size {size}
+          </Text>
         </View>
+        <Text style={[s.sub, { marginTop: 6 }]}>Desain: {design.name}</Text>
+        <Text style={s.sub}>
+          Tinta: {design.inkLabel} · Kepekatan {Math.round(design.opacity * 100)}%
+        </Text>
+        <Text style={[s.sub, { marginTop: 4 }]} numberOfLines={1}>
+          Pratinjau 800 × 800 disimpan bersama pesanan.
+        </Text>
+        <Text style={[s.sub, { marginTop: 4 }]}>
+          Setelah dikirim, data pesanan otomatis diteruskan ke WhatsApp Admin toko.
+        </Text>
       </View>
+
       <View style={[s.row, { marginBottom: 12 }]}>
-        <Text style={s.txt}>Quantity</Text>
+        <Text style={s.txt}>Jumlah</Text>
         <Btn small ghost title="−" onPress={() => setQty(Math.max(1, qty - 1))} />
         <Text style={s.txt}>{qty}</Text>
         <Btn small ghost title="+" onPress={() => setQty(qty + 1)} />
       </View>
-      <TextInput style={s.input} placeholder="Nama" placeholderTextColor={ph} value={f.name} onChangeText={set('name')}
-        returnKeyType="next" onSubmitEditing={() => phoneRef.current?.focus()} />
-      <TextInput ref={phoneRef} style={s.input} placeholder="Nomor WhatsApp" placeholderTextColor={ph} keyboardType="phone-pad" value={f.phone} onChangeText={set('phone')}
-        returnKeyType="next" onSubmitEditing={() => addressRef.current?.focus()} />
-      <TextInput ref={addressRef} style={[s.input, { height: 80 }]} multiline placeholder="Alamat" placeholderTextColor={ph} value={f.address} onChangeText={set('address')} />
-      <TextInput style={[s.input, { height: 80 }]} multiline placeholder="Catatan" placeholderTextColor={ph} value={f.notes} onChangeText={set('notes')} />
+
+      <TextInput
+        style={s.input}
+        placeholder="Nama"
+        placeholderTextColor={ph}
+        value={f.name}
+        onChangeText={set('name')}
+        returnKeyType="next"
+        onSubmitEditing={() => phoneRef.current?.focus()}
+      />
+      <TextInput
+        ref={phoneRef}
+        style={s.input}
+        placeholder="Nomor WhatsApp"
+        placeholderTextColor={ph}
+        keyboardType="phone-pad"
+        value={f.phone}
+        onChangeText={set('phone')}
+        returnKeyType="next"
+        onSubmitEditing={() => addressRef.current?.focus()}
+      />
+      <TextInput
+        ref={addressRef}
+        style={[s.input, { height: 80 }]}
+        multiline
+        placeholder="Alamat"
+        placeholderTextColor={ph}
+        value={f.address}
+        onChangeText={set('address')}
+      />
+      <TextInput
+        style={[s.input, { height: 80 }]}
+        multiline
+        placeholder="Catatan"
+        placeholderTextColor={ph}
+        value={f.notes}
+        onChangeText={set('notes')}
+      />
       {!!err && <Text style={s.err}>{err}</Text>}
       <Btn title={busy ? 'Mengirim...' : 'Kirim Pesanan'} disabled={busy} onPress={submit} />
     </ScrollView>

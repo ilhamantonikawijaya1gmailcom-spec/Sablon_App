@@ -1,13 +1,15 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { ShirtTemplate as T } from '../types/shirt';
+import { LegacyShirtTemplate as T } from '../types/shirt';
 
 const abs = (l: string, t: string, w: string, h: string, extra: object = {}): any =>
   ({ position: 'absolute', left: l, top: t, width: w, height: h, ...extra });
 
-// Gambar dasar kaos. Jika template.image null, pakai placeholder berbentuk View.
+// Gambar dasar kaos untuk pesanan lama. Jika template.image null, pakai placeholder berbentuk View.
 export default function ShirtTemplate({ template }: { template: T }) {
-  if (template.image) return <Image source={template.image} style={StyleSheet.absoluteFill} resizeMode="contain" />;
+  if (template.image) {
+    return <Image source={template.image} style={{ width: '100%', height: '100%' }} resizeMode="contain" />;
+  }
   const fill = template.color === 'black' ? '#151517' : '#F1F1F1';
   const o = template.type === 'oversize';
   return (

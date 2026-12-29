@@ -17,9 +17,8 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="shirt-selection" options={{ title: 'Pilih Baju' }} />
-        <Stack.Screen name="upload-design" options={{ title: 'Upload Design' }} />
-        <Stack.Screen name="mockup-editor" options={{ title: 'Customize Design' }} />
+        <Stack.Screen name="shirt-selection" options={{ title: 'Katalog Kaos' }} />
+        <Stack.Screen name="mockup-editor" options={{ title: 'Studio Sablon' }} />
         <Stack.Screen name="order-confirmation" options={{ title: 'Konfirmasi Pesanan' }} />
         <Stack.Screen
           name="order-success"

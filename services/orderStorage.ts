@@ -24,6 +24,11 @@ export async function createOrder(data: Omit<Order, 'id' | 'status' | 'createdAt
   await persist([order, ...list]);
   return order;
 }
+// Pesanan milik satu pelanggan (dipakai halaman "Pesanan Saya").
+export async function getOrdersForUser(userId: string | undefined): Promise<Order[]> {
+  if (!userId) return [];
+  return (await getOrders()).filter((o) => o.userId === userId);
+}
 export async function getOrder(id: string) {
   return (await getOrders()).find((o) => o.id === id) ?? null;
 }

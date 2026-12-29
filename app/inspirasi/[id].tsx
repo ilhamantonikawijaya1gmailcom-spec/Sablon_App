@@ -5,32 +5,36 @@ import Btn from '@/components/Btn';
 import ErrorMessage from '@/components/ErrorMessage';
 import Loading from '@/components/Loading';
 import { fmtUsd } from '@/components/ProductCard';
+import { useAuth } from '@/context/AuthContext';
 import { useDraft } from '@/context/DraftContext';
 import { getFavoriteIds, toggleFavorite } from '@/services/favoriteService';
 import { getShirtById } from '@/services/productService';
 import { ShirtProduct } from '@/types/product';
 import { s } from '@/utils/theme';
 
+type DetailState = { key: string; product: ShirtProduct | null; error: string };
+
 export default function InspirasiDetailScreen() {
   const router = useRouter();
   const { reset } = useDraft();
+  const { isAdmin } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [product, setProduct] = useState<ShirtProduct | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [detail, setDetail] = useState<DetailState>({ key: '', product: null, error: '' });
   const [reloadKey, setReloadKey] = useState(0); // dinaikkan saat "Coba Lagi" agar effect berjalan ulang
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const requestKey = `${id}:${reloadKey}`;
+  const loading = detail.key !== requestKey;
 
   // Versi .then() / .catch() / .finally(): getShirtById() mengembalikan Promise.
   // `active` mencegah update state jika user sudah meninggalkan halaman.
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
+    const key = `${id}:${reloadKey}`;
     getShirtById(Number(id))
-      .then((res) => { if (active) setProduct(res.data); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Gagal memuat detail kaos.'); })
-      .finally(() => { if (active) setLoading(false); });
+      .then((res) => { if (active) setDetail({ key, product: res.data, error: '' }); })
+      .catch((e: unknown) => {
+        if (active) setDetail({ key, product: null, error: e instanceof Error ? e.message : 'Gagal memuat detail kaos.' });
+      });
     return () => { active = false; };
   }, [id, reloadKey]);
 
@@ -41,6 +45,7 @@ export default function InspirasiDetailScreen() {
   const startDesign = () => { reset(); router.push('/shirt-selection'); };
 
   if (loading) return <ScrollView style={s.screen} contentContainerStyle={s.pad}><Loading label="Memuat detail kaos..." /></ScrollView>;
+  const { product, error } = detail;
   if (error || !product) {
     return (
       <ScrollView style={s.screen} contentContainerStyle={s.pad}>
@@ -63,8 +68,12 @@ export default function InspirasiDetailScreen() {
       </View>
       <Text style={s.sub}>{product.description}</Text>
       <Btn title={isFavorite ? '♥ Hapus dari Favorit' : '♡ Tambah ke Favorit'} ghost onPress={() => { toggleFavorite(product.id).then(setFavorites); }} />
-      <Btn title="Mulai Design Kaosmu" onPress={startDesign} />
-      <Text style={[s.sub, { marginTop: 8, fontSize: 12 }]}>Ini hanya inspirasi. Model, warna, dan ukuran dipilih di langkah berikutnya.</Text>
+      {!isAdmin && <Btn title="Mulai Design Kaosmu" onPress={startDesign} />}
+      <Text style={[s.sub, { marginTop: 8, fontSize: 12 }]}>
+        {isAdmin
+          ? 'Mode admin hanya dapat melihat inspirasi. Pemesanan dilakukan oleh pelanggan.'
+          : 'Ini hanya inspirasi. Model, warna, dan ukuran dipilih di langkah berikutnya.'}
+      </Text>
       <Btn title="Kembali" ghost onPress={goBack} />
     </ScrollView>
   );

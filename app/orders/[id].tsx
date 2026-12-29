@@ -5,6 +5,8 @@ import Btn from '@/components/Btn';
 import { OrderMockup } from '@/components/MockupViewer';
 import { fmtDate } from '@/components/OrderCard';
 import StatusTimeline from '@/components/StatusTimeline';
+import { useAuth } from '@/context/AuthContext';
+import { shirtColorLabel } from '@/data/kaos';
 import { getReminder, type OrderReminder } from '@/services/notificationStorage';
 import {
   cancelPickupReminder,
@@ -15,17 +17,21 @@ import {
 import { getOrder } from '@/services/orderStorage';
 import { Order } from '@/types/order';
 import { s } from '@/utils/theme';
+import { contactCustomerWhatsApp, sendOrderToAdminWhatsApp } from '@/utils/whatsapp';
 
 const REMINDER_TIME = `${String(PICKUP_REMINDER_HOUR).padStart(2, '0')}.${String(PICKUP_REMINDER_MINUTE).padStart(2, '0')}`;
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { user, isAdmin } = useAuth();
   const [o, setO] = useState<Order | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [reminder, setReminder] = useState<OrderReminder | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [waBusy, setWaBusy] = useState(false);
+  const [waMsg, setWaMsg] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -60,6 +66,18 @@ export default function OrderDetailScreen() {
     }
   };
 
+  const sendToWa = async () => {
+    if (!o || waBusy) return;
+    setWaBusy(true);
+    const ok = isAdmin ? await contactCustomerWhatsApp(o) : await sendOrderToAdminWhatsApp(o);
+    setWaMsg(
+      ok
+        ? 'WhatsApp terbuka dengan pesan siap kirim. Tekan kirim di WhatsApp untuk meneruskannya.'
+        : 'Gagal membuka WhatsApp. Pastikan WhatsApp atau browser tersedia di perangkat ini.',
+    );
+    setWaBusy(false);
+  };
+
   if (!loaded) {
     return (
       <View style={[s.screen, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -67,27 +85,50 @@ export default function OrderDetailScreen() {
       </View>
     );
   }
-  if (!o) {
+  // RBAC: pelanggan hanya boleh membuka pesanan miliknya; admin boleh membuka semua.
+  const allowed = !!o && (isAdmin || o.userId === user?.id);
+  if (!allowed) {
     return (
       <View style={[s.screen, s.pad]}>
         <Text style={s.h2}>Pesanan tidak ditemukan</Text>
-        <Text style={s.sub}>Pesanan “{id}” tidak ada di perangkat ini.</Text>
-        <Btn title="Lihat Semua Pesanan" onPress={() => router.replace('/orders')} />
+        <Text style={s.sub}>Pesanan “{id}” tidak tersedia untuk akun ini.</Text>
+        <Btn
+          title={isAdmin ? 'Kembali ke Dashboard Admin' : 'Lihat Semua Pesanan'}
+          onPress={() => router.replace(isAdmin ? '/admin' : '/orders')}
+        />
       </View>
     );
   }
   const row = (k: string, v: string) => <Text style={s.txt}><Text style={{ color: '#9A9AA2' }}>{k}: </Text>{v || '-'}</Text>;
+  const m = o.mockupData;
+  const isStudio = m.mode === 'studio';
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.pad}>
       <OrderMockup order={o} />
       <View style={[s.card, { marginTop: 14 }]}>
         {row('Order ID', o.id)}{row('Tanggal', fmtDate(o.createdAt))}{row('Customer', `${o.customerName} (${o.phone})`)}
-        {row('Alamat', o.address)}{row('Model', o.shirtModel)}{row('Color', o.shirtColor)}
+        {row('Akun', o.userEmail || '-')}
+        {row('Alamat', o.address)}{row('Model', o.shirtModel)}{row('Warna', shirtColorLabel(o.shirtColor))}
         {row('Size', o.size)}{row('Quantity', String(o.quantity))}{row('Notes', o.notes)}
-        <Image source={{ uri: o.designImage }} style={{ width: 70, height: 70, marginTop: 8 }} resizeMode="contain" />
+        {isStudio && row('Desain', m.designName || '-')}
+        {isStudio && row('Tinta', m.inkLabel ? `${m.inkLabel}${m.inkMode ? ` (${m.inkMode})` : ''}` : '-')}
+        {!isStudio && (
+          <Image source={{ uri: o.designImage }} style={{ width: 70, height: 70, marginTop: 8 }} resizeMode="contain" />
+        )}
       </View>
       <Text style={s.h2}>Status</Text>
       <StatusTimeline status={o.status} />
+      <View style={[s.card, { marginTop: 12 }]}>
+        <Text style={[s.txt, { fontWeight: '700' }]}>
+          {isAdmin ? 'Hubungi Pelanggan via WhatsApp' : 'Kirim Data Pesanan ke WhatsApp Admin'}
+        </Text>
+        <Btn
+          title={waBusy ? 'Membuka WhatsApp...' : isAdmin ? 'WhatsApp Pelanggan' : 'Kirim ke WhatsApp Admin'}
+          onPress={sendToWa}
+          disabled={waBusy}
+        />
+        {!!waMsg && <Text style={[s.sub, { marginTop: 8 }]}>{waMsg}</Text>}
+      </View>
       {o.status === 'completed' && (
         <>
           <Text style={s.h2}>Pengingat Pengambilan</Text>

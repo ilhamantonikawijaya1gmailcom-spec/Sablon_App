@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 360" role="img" aria-label="Rimba Ekspedisi, tinta terang">
+  <g fill="#f2eee4" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="13" letter-spacing="4.5">
+    <text x="36" y="44">EKSPEDISI</text>
+    <text x="524" y="44" text-anchor="end">EST. 2018</text>
+  </g>
+  <g fill="none" stroke="#f2eee4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="446" cy="122" r="31" stroke-width="7"/>
+    <path d="M 30 250 L 156 112 L 230 194 L 294 134 L 418 250" stroke-width="12"/>
+    <path d="M 156 112 L 136 168 L 164 150 L 184 174 L 204 142 L 230 194" stroke-width="4.5"/>
+    <path d="M 294 134 L 282 176 L 304 162 L 322 184 L 340 164" stroke-width="4.5"/>
+    <path d="M 30 254 H 530" stroke-width="6"/>
+    <path d="M 72 278 H 150 M 410 278 H 488" stroke-width="2.5"/>
+  </g>
+  <text x="280" y="319" fill="#f2eee4" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="94" letter-spacing="20" text-anchor="middle">RIMBA</text>
+  <text x="280" y="348" fill="#f2eee4" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="12.5" letter-spacing="4.2" text-anchor="middle">LEMBANG · 1.240 MDPL · KAOS JALAN</text>
+</svg>

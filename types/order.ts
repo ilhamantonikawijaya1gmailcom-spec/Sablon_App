@@ -1,4 +1,4 @@
-import { ShirtColor, ShirtType, Size } from './shirt';
+import { OrderShirtColor, ShirtType, Size } from './shirt';
 export type OrderStatus = 'received' | 'design_checked' | 'printing' | 'completed';
 export const STATUS_FLOW: OrderStatus[] = ['received', 'design_checked', 'printing', 'completed'];
 export const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -7,6 +7,30 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   printing: 'Proses Sablon',
   completed: 'Selesai',
 };
+
+// Data mockup yang disimpan bersama pesanan.
+// - Pesanan lama (mode undefined): x,y = fraksi print area, templateId = 'black-regular' dll.
+// - Pesanan Studio Sablon (mode 'studio'): x,y,rot,opacity,base dalam kanvas 800 × 800.
+export type MockupData = {
+  templateId: string;
+  x: number;
+  y: number;
+  scale: number;
+  designWidth: number;
+  designHeight: number;
+  mode?: 'studio';
+  colorName?: string;
+  designId?: string;
+  designName?: string;
+  inkMode?: string;
+  inkLabel?: string;
+  inkBlend?: string;
+  rot?: number;
+  opacity?: number;
+  base?: number;
+  filename?: string;
+};
+
 export type Order = {
   id: string;
   customerName: string;
@@ -14,13 +38,18 @@ export type Order = {
   address: string;
   notes: string;
   shirtModel: string;
-  shirtColor: ShirtColor;
+  shirtColor: OrderShirtColor;
   shirtType: ShirtType;
   size: Size;
   quantity: number;
+  // Pratinjau gambar pesanan (pesanan lama: gambar desain; pesanan studio: PNG/JPG mockup 800 × 800).
   designImage: string;
-  // x,y = offset desain dari tengah print area (fraksi 0-1 dari lebar/tinggi print area)
-  mockupData: { templateId: string; x: number; y: number; scale: number; designWidth: number; designHeight: number };
+  mockupUri?: string | null;
+  mockupData: MockupData;
   status: OrderStatus;
   createdAt: string;
+  // Kepemilikan pesanan untuk kontrol akses: pelanggan hanya melihat pesanannya sendiri,
+  // admin melihat semua pesanan. Pesanan lama (sebelum RBAC) tidak punya userId.
+  userId?: string;
+  userEmail?: string;
 };

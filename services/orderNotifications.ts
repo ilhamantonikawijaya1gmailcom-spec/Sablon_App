@@ -1,7 +1,6 @@
 import {
   cancelNotification,
   ensureNotificationPermission,
-  hasNotificationPermission,
   scheduleDailyReminder,
   sendLocalNotification,
   sendRemotePushAsync,
@@ -27,8 +26,8 @@ const STATUS_MESSAGE: Record<OrderStatus, { title: string; body: (id: string) =>
     body: (id) => `Pesanan ${id} sudah kami terima dan menunggu pengecekan desain.`,
   },
   design_checked: {
-    title: 'Desain Sudah Dicek',
-    body: (id) => `Desain untuk pesanan ${id} sudah diverifikasi admin.`,
+    title: 'Pesanan Disetujui Admin',
+    body: (id) => `Admin sudah mengiyakan desain pesanan ${id}. Pesanan lanjut ke proses sablon.`,
   },
   printing: {
     title: 'Pesanan Sedang Dicetak',
@@ -40,19 +39,26 @@ const STATUS_MESSAGE: Record<OrderStatus, { title: string; body: (id: string) =>
   },
 };
 
-// Konfirmasi instan ke pelanggan setelah pesanan dibuat (tanpa memaksa prompt izin).
+export type OrderNotificationChannel = 'push' | 'local' | 'none';
+
+// Konfirmasi instan ke pelanggan setelah pesanan dibuat. Izin diminta di sini juga
+// (bukan hanya di beranda) agar notifikasi tetap muncul walau pengguna langsung memesan.
 export async function notifyNewOrder(orderId: string): Promise<void> {
-  if (!(await hasNotificationPermission())) return;
+  if (!(await ensureNotificationPermission())) return;
   await sendLocalNotification({
     title: 'Pesanan Berhasil Dibuat',
-    body: `Pesanan ${orderId} sudah masuk. Kami kabari saat statusnya berubah.`,
+    body: `Pesanan ${orderId} sudah masuk. Kami kabari saat Admin menyetujui desainnya.`,
     data: { ...orderPayload(orderId), type: 'new_order' },
   });
 }
 
-// Dipanggil Admin saat status berubah: kirim remote push bila perangkat sudah mendaftarkan token,
-// jika tidak/gagal jatuh ke notifikasi lokal instan agar pelanggan tetap mendapat kabar.
-export async function notifyOrderStatusChanged(orderId: string, status: OrderStatus): Promise<void> {
+// Dipanggil Admin saat status berubah (mis. menyetujui desain): kirim remote push bila
+// perangkat sudah mendaftarkan token, jika tidak/gagal jatuh ke notifikasi lokal instan
+// agar pelanggan tetap mendapat kabar "pesanan disetujui Admin".
+export async function notifyOrderStatusChanged(
+  orderId: string,
+  status: OrderStatus,
+): Promise<OrderNotificationChannel> {
   if (status === 'completed') await ensurePickupReminder(orderId);
 
   const msg = STATUS_MESSAGE[status];
@@ -65,11 +71,12 @@ export async function notifyOrderStatusChanged(orderId: string, status: OrderSta
   const token = await getStoredPushToken();
   if (token) {
     const sent = await sendRemotePushAsync(token, content);
-    if (sent.ok) return;
+    if (sent.ok) return 'push';
   }
 
-  if (!(await ensureNotificationPermission())) return;
+  if (!(await ensureNotificationPermission())) return 'none';
   await sendLocalNotification(content);
+  return 'local';
 }
 
 // Pengingat pengambilan harian (09.00) untuk pesanan yang sudah selesai; satu ID notifikasi per pesanan.

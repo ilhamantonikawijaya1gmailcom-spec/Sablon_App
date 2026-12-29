@@ -9,6 +9,8 @@ export default function Btn({ title, onPress, ghost, disabled, small }: {
   return (
     <Pressable
       onPress={onPress} disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       style={{
         backgroundColor: ghost ? 'transparent' : C.accent, borderWidth: 1, borderColor: ghost ? C.line : C.accent,
         paddingVertical: small ? 8 : 14, paddingHorizontal: small ? 14 : 18, borderRadius: 12,

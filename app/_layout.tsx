@@ -8,8 +8,12 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { publishReceived, routeToNotificationScreen } from '@/lib/notificationService';
 import { C } from '@/utils/theme';
 
+// RBAC: route khusus admin dan route khusus pelanggan.
+const ADMIN_ONLY_ROUTES = ['admin'];
+const CUSTOMER_ONLY_ROUTES = ['shirt-selection', 'mockup-editor', 'order-confirmation', 'order-success'];
+
 function RootLayoutNav() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isAdmin } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const handledResponseId = useRef<string | null>(null);
@@ -23,14 +27,31 @@ function RootLayoutNav() {
   useEffect(() => {
     if (isLoading) return;
 
-    const inAuthGroup = segments[0] === '(auth)';
+    const top = segments[0];
+    const inAuthGroup = top === '(auth)';
 
-    if (!user && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (user && inAuthGroup) {
+    // Belum login: semua halaman selain (auth) diarahkan ke halaman login.
+    if (!user) {
+      if (!inAuthGroup) router.replace('/(auth)/login');
+      return;
+    }
+    // Sudah login tetapi membuka halaman (auth): kembali ke beranda.
+    if (inAuthGroup) {
+      router.replace('/');
+      return;
+    }
+
+    // Kontrol akses berbasis peran (RBAC).
+    if (isAdmin) {
+      const isCustomerOnly =
+        CUSTOMER_ONLY_ROUTES.includes(top) || (top === 'orders' && segments.length === 1);
+      if (isCustomerOnly) router.replace('/admin');
+      return;
+    }
+    if (ADMIN_ONLY_ROUTES.includes(top)) {
       router.replace('/');
     }
-  }, [user, isLoading, segments, router]);
+  }, [user, isAdmin, isLoading, segments, router]);
 
   // Penerima notifikasi (foreground) + respons ketukan (app hidup: foreground/background).
   useEffect(() => {
@@ -91,9 +112,8 @@ function RootLayoutNav() {
       >
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="shirt-selection" options={{ title: 'Pilih Baju' }} />
-        <Stack.Screen name="upload-design" options={{ title: 'Upload Design' }} />
-        <Stack.Screen name="mockup-editor" options={{ title: 'Customize Design' }} />
+        <Stack.Screen name="shirt-selection" options={{ title: 'Katalog Kaos' }} />
+        <Stack.Screen name="mockup-editor" options={{ title: 'Studio Sablon' }} />
         <Stack.Screen name="order-confirmation" options={{ title: 'Konfirmasi Pesanan' }} />
         <Stack.Screen
           name="order-success"
@@ -101,7 +121,7 @@ function RootLayoutNav() {
         />
         <Stack.Screen name="orders/index" options={{ title: 'Pesanan Saya' }} />
         <Stack.Screen name="orders/[id]" options={{ title: 'Detail Pesanan' }} />
-        <Stack.Screen name="admin" options={{ title: 'Admin' }} />
+        <Stack.Screen name="admin" options={{ title: 'Dashboard Admin' }} />
         <Stack.Screen name="notifications" options={{ title: 'Pengaturan Notifikasi' }} />
         <Stack.Screen name="inspirasi/index" options={{ title: 'Inspirasi Kaos' }} />
         <Stack.Screen name="inspirasi/[id]" options={{ title: 'Detail Inspirasi' }} />

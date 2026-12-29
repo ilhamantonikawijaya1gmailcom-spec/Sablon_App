@@ -1,4 +1,5 @@
-export const API_BASE_URL = 'https://reqres.in/api';  // Ganti dengan URL API yang sesuai jika perlu.
+// DummyJSON dipakai karena reqres.in sudah tidak menyediakan endpoint katalog produk (401 Unauthorized).
+export const API_BASE_URL = 'https://dummyjson.com';
 const TIMEOUT_MS = 10000;
 
 // Fungsi async buatan sendiri: membungkus fetch() dengan Promise constructor (pola getUser() di Modul 3).

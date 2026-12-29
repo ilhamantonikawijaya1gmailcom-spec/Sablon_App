@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "sablon-app",
+    "name": "Sablon App",
     "slug": "sablon-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,8 +10,9 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.ilhamantonika.sablonapp",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F0F11",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -28,8 +29,20 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/android-icon-monochrome.png",
           "color": "#FF4D3D",
           "defaultChannel": "default"
+        }
+      ],
+      "expo-video",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0F0F11"
         }
       ]
     ],
@@ -41,9 +54,9 @@
         }
       },
       "eas": {
-        "projectId": "bf34b7f5-2a20-4d23-b90f-58baf844bca5"
+        "projectId": "199daca6-b8e3-4b6b-a8b9-83ca653698b1"
       }
     },
-    "owner": "ilhamantonika"
+    "owner": "abubakarhadun"
   }
 }
