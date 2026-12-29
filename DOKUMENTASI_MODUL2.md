@@ -71,7 +71,7 @@ Tombol ditekan → `setQty` mengubah state → React menggambar ulang → angka 
 const [o, setO] = useState<Order | null>(null);
 useEffect(() => { getOrder(id).then(setO); }, [id]);
 ```
-Urutannya: halaman tampil (kosong) → effect jalan, ambil pesanan dari AsyncStorage → `setO` mengisi state → layar digambar ulang dengan data. Dependency `[id]` artinya effect hanya diulang jika `id` berubah, jadi **tidak terjadi infinite loop**.
+Urutannya: halaman tampil (kosong) → effect jalan, ambil pesanan dari Supabase (tabel `orders`) → `setO` mengisi state → layar digambar ulang dengan data. Dependency `[id]` artinya effect hanya diulang jika `id` berubah, jadi **tidak terjadi infinite loop**.
 
 **useEffect dengan cleanup — pencarian di `orders/index.tsx`**
 ```tsx
@@ -135,7 +135,7 @@ File `app/orders/[id].tsx` — nama `[id]` adalah **parameter dinamis**.
 router.push({ pathname: '/orders/[id]', params: { id: o.id } });
 // Di halaman detail:
 const { id } = useLocalSearchParams<{ id: string }>();
-getOrder(id).then(setO);            // cari pesanan dengan id itu di AsyncStorage
+getOrder(id).then(setO);            // cari pesanan dengan id itu di Supabase (RLS membatasi akses)
 ```
 Satu file melayani semua pesanan. `<{ id: string }>` memberi tahu TypeScript bahwa parameternya bernama `id` bertipe string.
 

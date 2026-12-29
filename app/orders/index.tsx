@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Btn from '@/components/Btn';
 import DisplayTitle from '@/components/DisplayTitle';
+import ErrorMessage from '@/components/ErrorMessage';
+import Loading from '@/components/Loading';
 import OrderCard from '@/components/OrderCard';
 import Screen from '@/components/Screen';
 import ScreenHeader from '@/components/ScreenHeader';
@@ -20,11 +22,34 @@ export default function MyOrdersScreen() {
   const activeStatus = STATUS_FLOW.find((st) => st === status) ?? null;
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
   const [query, setQuery] = useState('');           // isi kolom cari (berubah tiap ketikan)
   const [debounced, setDebounced] = useState('');   // kata kunci yang dipakai menyaring
   const searchRef = useRef<InputRef>(null);        // useRef: akses TextInput tanpa memicu re-render
 
-  useFocusEffect(useCallback(() => { getOrders().then(setOrders); }, []));
+  // Memuat pesanan dari Supabase (RLS: pelanggan hanya pesanannya sendiri, admin semua).
+  const load = useCallback(async () => {
+    try {
+      const list = await getOrders();
+      setOrders(list);
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memuat pesanan.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Pull-to-refresh
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+  const retry = () => { setLoading(true); setError(''); load(); };
 
   // useEffect + cleanup: tunggu 300 ms setelah user berhenti mengetik, baru perbarui `debounced`.
   useEffect(() => {
@@ -48,6 +73,8 @@ export default function MyOrdersScreen() {
     <Screen
       tabBar
       keyboardShouldPersistTaps="handled"
+      refreshing={refreshing}
+      onRefresh={refresh}
       header={<ScreenHeader eyebrow="(ORDERS)" title="Pesanan" />}
     >
       <View style={st.searchWrap}>
@@ -92,7 +119,11 @@ export default function MyOrdersScreen() {
 
       <Text style={[s.label, st.count]}>Menampilkan {shown.length} dari {orders.length} pesanan</Text>
 
-      {orders.length === 0 && (
+      {loading && orders.length === 0 && <Loading label="Memuat pesanan..." />}
+      {!loading && !!error && orders.length === 0 && <ErrorMessage message={error} onRetry={retry} />}
+      {!!error && orders.length > 0 && <Text style={[s.err, st.errInline]}>{error}</Text>}
+
+      {!loading && !error && orders.length === 0 && (
         <View style={st.empty}>
           <DisplayTitle size="m">Belum ada pesanan.</DisplayTitle>
           <Text style={[s.sub, st.emptyTxt]}>Pesanan yang kamu buat akan muncul di sini.</Text>
@@ -165,4 +196,5 @@ const st = StyleSheet.create({
     marginTop: S.sm,
   },
   emptyTxt: { marginTop: S.sm },
+  errInline: { marginTop: S.sm },
 });

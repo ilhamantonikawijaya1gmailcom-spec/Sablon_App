@@ -3,6 +3,7 @@ import React from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -28,6 +29,9 @@ type Props = {
   scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
   // Angkat konten + footer di atas keyboard (iOS). Android memakai adjustResize bawaan.
   keyboardAvoiding?: boolean;
+  // Pull-to-refresh pada ScrollView (dipakai layar Pesanan & Admin).
+  refreshing?: boolean;
+  onRefresh?: () => void;
 };
 
 export default function Screen({
@@ -42,6 +46,8 @@ export default function Screen({
   noPad,
   scrollRef,
   keyboardAvoiding,
+  refreshing,
+  onRefresh,
 }: Props) {
   const insets = useSafeAreaInsets();
   const dark = bg === 'dark';
@@ -61,6 +67,11 @@ export default function Screen({
           ]}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            onRefresh
+              ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={C.ink} colors={[C.ink]} />
+              : undefined
+          }
         >
           {children}
         </ScrollView>

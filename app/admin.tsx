@@ -3,6 +3,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
 import DisplayTitle from '@/components/DisplayTitle';
+import ErrorMessage from '@/components/ErrorMessage';
+import Loading from '@/components/Loading';
 import OrderCard from '@/components/OrderCard';
 import Screen from '@/components/Screen';
 import ScreenHeader from '@/components/ScreenHeader';
@@ -18,8 +20,30 @@ export default function AdminScreen() {
   const { user } = useAuth();
   const admin = isAdmin(user); // role-based access control: hanya user ber-role "admin"
   const [orders, setOrders] = useState<Order[]>([]);
-  const load = useCallback(() => { if (admin) getOrders().then(setOrders); }, [admin]);
-  useFocusEffect(load);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [err, setErr] = useState('');
+  // Memuat semua pesanan dari Supabase (RLS: hanya role admin yang boleh melihat semua).
+  const load = useCallback(async () => {
+    if (!admin) return;
+    try {
+      const list = await getOrders();
+      setOrders(list);
+      setErr('');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Gagal memuat pesanan.');
+    } finally {
+      setLoading(false);
+    }
+  }, [admin]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const refresh = useCallback(async () => {
+    if (!admin) return;
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [admin, load]);
+  const retry = () => { setLoading(true); setErr(''); load(); };
   // useMemo: ringkasan jumlah pesanan per status, hanya dihitung ulang saat `orders` berubah.
   const summary = useMemo(
     () => STATUS_FLOW.map((st) => ({ st, n: orders.filter((o) => o.status === st).length })),
@@ -30,12 +54,20 @@ export default function AdminScreen() {
   const advance = async (o: Order) => {
     const next = STATUS_FLOW[STATUS_FLOW.indexOf(o.status) + 1];
     if (!next) return;
-    await updateOrderStatus(o.id, next);
-    load();
+    const prev = orders;
+    setErr('');
+    // Optimistic UI: tampilkan perubahan status langsung, lalu kirim ke Supabase.
+    setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, status: next } : x)));
     try {
-      await notifyOrderStatusChanged(o.id, next);
-    } catch {
-      // Notifikasi gagal tidak boleh menggagalkan perubahan status pesanan.
+      await updateOrderStatus(o.id, next);
+      try {
+        await notifyOrderStatusChanged(o.id, next);
+      } catch {
+        // Notifikasi gagal tidak boleh menggagalkan perubahan status pesanan.
+      }
+    } catch (e) {
+      setOrders(prev); // gagal → kembalikan tampilan semula
+      setErr(e instanceof Error ? e.message : 'Gagal mengubah status pesanan.');
     }
   };
   if (!admin) {
@@ -50,7 +82,11 @@ export default function AdminScreen() {
     );
   }
   return (
-    <Screen header={<ScreenHeader eyebrow="(ADMIN)" title="Admin" back onBack={goBack} fallback="/akun" />}>
+    <Screen
+      refreshing={refreshing}
+      onRefresh={refresh}
+      header={<ScreenHeader eyebrow="(ADMIN)" title="Admin" back onBack={goBack} fallback="/akun" />}
+    >
       <View style={st.stats}>
         {summary.map(({ st: statusKey, n }) => (
           <View key={statusKey} style={st.statCell}>
@@ -62,7 +98,11 @@ export default function AdminScreen() {
 
       <Text style={st.queueLabel}>Antrean Pesanan</Text>
 
-      {orders.length === 0 && (
+      {loading && orders.length === 0 && <Loading label="Memuat antrean pesanan..." />}
+      {!loading && !!err && orders.length === 0 && <ErrorMessage message={err} onRetry={retry} />}
+      {!!err && orders.length > 0 && <Text style={[s.err, st.errInline]}>{err}</Text>}
+
+      {!loading && !err && orders.length === 0 && (
         <View style={st.empty}>
           <DisplayTitle size="m">Belum ada pesanan masuk.</DisplayTitle>
         </View>
@@ -112,4 +152,5 @@ const st = StyleSheet.create({
   queueLabel: { ...s.label, marginBottom: S.sm },
   empty: { paddingVertical: S.xxl, borderTopWidth: 1, borderTopColor: C.lineLight },
   deny: { color: C.muted, marginTop: S.sm },
+  errInline: { marginBottom: S.md },
 });

@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
 import DisplayTitle from '@/components/DisplayTitle';
+import ErrorMessage from '@/components/ErrorMessage';
 import Loading from '@/components/Loading';
 import { getOrderSideDesigns, OrderMockupList } from '@/components/MockupViewer';
 import { fmtDate } from '@/components/OrderCard';
@@ -29,18 +30,26 @@ export default function OrderDetailScreen() {
   const router = useRouter();
   const [o, setO] = useState<Order | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
   const [reminder, setReminder] = useState<OrderReminder | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      getOrder(id).then((order) => { if (active) { setO(order); setLoaded(true); } });
-      getReminder(id).then((r) => { if (active) setReminder(r); });
-      return () => { active = false; };
-    }, [id]),
-  );
+  const load = useCallback(async () => {
+    try {
+      const order = await getOrder(id);
+      setO(order);
+      setError('');
+    } catch (e) {
+      setO(null);
+      setError(e instanceof Error ? e.message : 'Gagal memuat pesanan.');
+    } finally {
+      setLoaded(true);
+    }
+    getReminder(id).then(setReminder).catch(() => {});
+  }, [id]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const retry = () => { setLoaded(false); setError(''); load(); };
 
   const enableReminder = async () => {
     setBusy(true);
@@ -75,12 +84,20 @@ export default function OrderDetailScreen() {
       </Screen>
     );
   }
+  if (error) {
+    return (
+      <Screen header={header}>
+        <ErrorMessage message={error} onRetry={retry} />
+        <Btn title="← Kembali" ghost onPress={() => router.replace('/orders')} style={{ marginTop: S.lg }} />
+      </Screen>
+    );
+  }
   if (!o) {
     return (
       <Screen header={header}>
         <DisplayTitle size="m">Pesanan tidak ditemukan</DisplayTitle>
         <Text style={[s.sub, { marginTop: S.sm, marginBottom: S.xxl }]}>
-          Pesanan “{id}” tidak ada di perangkat ini.
+          Pesanan “{id}” tidak ditemukan atau bukan milik akun ini.
         </Text>
         <Btn title="Lihat Semua Pesanan" onPress={() => router.replace('/orders')} />
       </Screen>

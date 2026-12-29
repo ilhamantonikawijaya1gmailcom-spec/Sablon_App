@@ -33,7 +33,7 @@ Rubrik penilaian Modul 6 (bagian Tugas Pekan Demo = 70%):
    - **Notifikasi Terakhir Diterima** (informasi notifikasi terakhir yang masuk saat aplikasi terbuka).
 6. **Perutean notifikasi (foreground, background, cold start)** — payload `{ screen, orderId }` mengarahkan pengguna ke layar yang tepat; `orderId` → **Detail Pesanan**, `screen` dari whitelist → layar tersebut, selain itu → **Beranda**. Jika `orderId` tidak ditemukan di perangkat, Detail Pesanan menampilkan state **"Pesanan tidak ditemukan"** + tombol ke **Pesanan Saya** (bukan layar kosong).
 
-**Integrasi dengan modul sebelumnya:** tombol **Notifikasi** ada di Beranda (`app/index.tsx`); notifikasi status dikirim dari alur Admin yang sudah ada; `order-confirmation.tsx` tetap menjalankan haptics + `createOrder` seperti Modul 5, hanya ditambah satu baris `notifyNewOrder(order.id)`. Data pesanan tetap di AsyncStorage; token akun memakai Supabase auth metadata.
+**Integrasi dengan modul sebelumnya:** tombol **Notifikasi** ada di Beranda (`app/index.tsx`); notifikasi status dikirim dari alur Admin yang sudah ada; `order-confirmation.tsx` tetap menjalankan haptics + `createOrder` seperti Modul 5, hanya ditambah satu baris `notifyNewOrder(order.id)`. Data pesanan disimpan di Supabase (tabel `orders`, RLS); token akun memakai Supabase auth metadata.
 
 ---
 

@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
 import DisplayTitle from '@/components/DisplayTitle';
 import EyebrowLabel from '@/components/EyebrowLabel';
+import Loading from '@/components/Loading';
 import { getOrderSideDesigns, OrderMockupList } from '@/components/MockupViewer';
 import OrderStatus from '@/components/OrderStatus';
 import Screen from '@/components/Screen';
@@ -16,8 +17,34 @@ export default function OrderSuccessScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [o, setO] = useState<Order | null>(null);
-  useEffect(() => { getOrder(id).then(setO); }, [id]);
-  if (!o) return <Screen scroll><View /></Screen>;
+  const [err, setErr] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    let active = true;
+    getOrder(id)
+      .then((order) => { if (active) { setO(order); setErr(''); } })
+      .catch((e: unknown) => { if (active) setErr(e instanceof Error ? e.message : 'Gagal memuat pesanan.'); });
+    return () => { active = false; };
+  }, [id, reloadKey]);
+  if (err) {
+    return (
+      <Screen>
+        <EyebrowLabel style={st.eyebrow}>(04) — PESANAN TERKIRIM</EyebrowLabel>
+        <DisplayTitle size="xl">Pesanan tersimpan.</DisplayTitle>
+        <Text style={[s.body, st.lead]}>Detail belum bisa dimuat: {err}</Text>
+        <Btn title="Coba Lagi" onPress={() => { setErr(''); setReloadKey((k) => k + 1); }} />
+        <Btn title="Lihat Semua Pesanan" ghost onPress={() => router.replace('/orders')} style={st.btnGhost} />
+        <Btn title="Kembali ke Beranda" ghost onPress={() => router.replace('/')} style={st.btnGhost} />
+      </Screen>
+    );
+  }
+  if (!o) {
+    return (
+      <Screen>
+        <Loading label="Memuat pesanan..." />
+      </Screen>
+    );
+  }
   const sides = getOrderSideDesigns(o);
   return (
     <Screen>

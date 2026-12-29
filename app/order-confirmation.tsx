@@ -142,10 +142,10 @@ export default function OrderConfirmationScreen() {
       notifyNewOrder(order.id).catch(() => {});
       reset();
       router.replace({ pathname: '/order-success', params: { id: order.id } });
-    } catch {
+    } catch (e) {
       // getar gagal
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      setErr('Gagal menyimpan pesanan. Coba lagi.'); setBusy(false);
+      setErr(e instanceof Error ? e.message : 'Gagal menyimpan pesanan. Coba lagi.'); setBusy(false);
     }
   };
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });

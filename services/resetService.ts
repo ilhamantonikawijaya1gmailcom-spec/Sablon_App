@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cancelNotification } from '@/lib/notificationService';
 import { getReminders } from '@/services/notificationStorage';
 
-// Semua key AsyncStorage milik aplikasi (lihat orderStorage, favoriteService, notificationStorage).
+// Key AsyncStorage milik aplikasi (favorit, token push, pengingat; 'sablon_orders_v1' = sisa pesanan
+// lokal versi lama sebelum pindah ke Supabase, ikut dibersihkan).
 export const LOCAL_DATA_KEYS = [
   'sablon_orders_v1',
   'sablon_favorite_shirts_v1',

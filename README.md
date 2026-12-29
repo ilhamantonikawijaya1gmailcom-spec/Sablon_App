@@ -9,7 +9,7 @@ Aplikasi mobile Expo (React Native + expo-router) untuk memesan kaos sablon: pil
 | 1 – Basic Syntax & UI | Custom function (`findTemplate`, `getDesignRect`, `clampPosition`, `getUserRole`, dll.), loops (`map`/`filter`), Type & Array of Object (`types/`, `data/shirtTemplates.ts`), inline & external styles (`utils/theme.ts`, `StyleSheet.create`). |
 | 2 – State, Hooks, Navigation | `useState`, `useEffect`, `useMemo`, `useCallback`, `useRef`, `useContext`; `router.push()`, `router.back()`, `router.replace()`, `router.dismissTo()`, `<Link>`, `useLocalSearchParams`; `app/_layout.tsx` dengan `<Stack.Screen>`. |
 | 3 – Async & API Call | `services/productService.ts` mengambil feed eksternal Flickr lalu memetakannya ke object `ShirtProduct` (interface/type di `types/product.ts`); async function custom (`getShirts`, `getShirtById`) dan bawaan (`fetch`); `services/api.ts` memakai Promise constructor dengan `resolve()`/`reject()` serta `.then()`/`.catch()`/`.finally()`. Di web memakai JSONP karena feed tidak mengirim header CORS. |
-| 4 – Local & Cloud Storage | Pesanan, favorit, dan pengingat disimpan permanen di AsyncStorage (`services/orderStorage.ts`, `favoriteService.ts`, `notificationStorage.ts`) sehingga tetap ada setelah aplikasi ditutup; sesi login & token push disimpan di Supabase (cloud) dengan adapter SecureStore/localStorage (`lib/supabase.ts`). |
+| 4 – Local & Cloud Storage | **Pesanan** disimpan di tabel Supabase `orders` dengan Row Level Security (RLS): pelanggan hanya bisa membaca/menulis pesanannya sendiri, admin (role `admin`) bisa membaca & mengubah status semua pesanan lintas perangkat (`services/orderStorage.ts`, `supabase/setup_orders.sql`). **Gambar desain** diunggah ke Supabase Storage bucket `designs`. Favorit, pengingat, dan token push perangkat tetap di AsyncStorage (`favoriteService.ts`, `notificationStorage.ts`); sesi login di SecureStore (`lib/supabase.ts`). |
 | 5 – Device Access | `expo-document-picker` untuk memilih file desain (`components/DesignUploader.tsx`, semua format `image/*`) dan `expo-haptics` untuk umpan balik getar (`app/order-confirmation.tsx`). Dokumentasi alur logika 7 halaman: `DOKUMENTASI_MODUL5.pdf` (sumber: `DOKUMENTASI_MODUL5.md`). |
 | 6 – Push Notifications | `expo-notifications` (`lib/notificationService.ts`): notifikasi lokal (pesanan baru, perubahan status, pengingat harian pengambilan), registrasi token push Expo + sinkron ke akun Supabase, dan pengiriman push jarak jauh via Expo Push Service (`services/orderNotifications.ts`). |
 | Autentikasi & Role | Login/daftar dengan Supabase Auth (`app/(auth)/login.tsx`, `context/AuthContext.tsx`); redirect otomatis sebelum login (`app/_layout.tsx`); RBAC: role `admin` vs `customer` (`lib/roles.ts`) membatasi menu & halaman Admin (`app/admin.tsx`, `app/akun.tsx`). |
@@ -28,6 +28,16 @@ Buat file `.env` di root proyek (tidak ikut di-commit):
 EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 ```
+
+## Setup Database (Supabase)
+
+Jalankan skrip `supabase/setup_orders.sql` di **Supabase Dashboard → SQL Editor → New query → Run**. Skrip membuat:
+
+- Tabel `public.orders` + sequence nomor pesanan (`#SB-0001`, ...).
+- RLS: `select` milik sendiri **atau** admin, `insert` milik sendiri, `update` hanya admin. Admin dikenali dari `is_admin()` = `auth.jwt() -> app_metadata/user_metadata ->> 'role' = 'admin'`.
+- Storage bucket publik `designs` (gambar desain, bisa dilihat HP admin) + policy insert untuk user login.
+
+Pesanan pelanggan di HP mana pun akan muncul di layar **Admin** (HP admin) karena keduanya membaca tabel yang sama.
 
 ## Akun & Role (RBAC)
 
@@ -72,7 +82,8 @@ components/     Komponen UI (Screen, MockupViewer, DesignUploader, SideToggle, d
 context/        AuthContext (Supabase) & DraftContext (draft desain per sisi)
 data/           Warna & template kaos, topik bantuan
 lib/            Supabase client, notificationService, roles (RBAC)
-services/       API produk (Flickr), penyimpanan pesanan/favorit/pengingat, notifikasi pesanan
+services/       API produk (Flickr), pesanan cloud Supabase (orderStorage), favorit/pengingat lokal, notifikasi
+supabase/       Skrip SQL setup tabel orders, RLS, dan Storage bucket designs
 types/          Tipe & interface (Order, ShirtTemplate, ShirtProduct, ApiResponse)
 utils/          Tema (warna, font, spacing), perhitungan mockup
 assets/         Ikon aplikasi, render kaos (depan/belakang), video & poster showcase
