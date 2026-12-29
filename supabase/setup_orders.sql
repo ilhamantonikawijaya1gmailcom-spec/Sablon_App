@@ -24,10 +24,17 @@ create table if not exists public.orders (
   mockup_data jsonb not null,
   design_side text check (design_side in ('front', 'back')),
   designs jsonb,
+  latitude double precision,
+  longitude double precision,
   status text not null default 'received'
     check (status in ('received', 'design_checked', 'printing', 'completed')),
   created_at timestamptz not null default now()
 );
+
+-- Untuk database yang sudah dibuat sebelum fitur peta (v1.2.0):
+alter table public.orders
+  add column if not exists latitude double precision,
+  add column if not exists longitude double precision;
 
 create index if not exists orders_user_id_idx on public.orders (user_id);
 create index if not exists orders_created_at_idx on public.orders (created_at desc);

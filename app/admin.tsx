@@ -112,16 +112,25 @@ export default function AdminScreen() {
         const next = STATUS_FLOW[STATUS_FLOW.indexOf(o.status) + 1];
         return (
           <OrderCard key={o.id} order={o}>
-            {next
-              ? (
-                <Btn
-                  title={`Ubah Status → ${STATUS_LABEL[next]}`}
-                  small
-                  onPress={() => advance(o)}
-                  style={{ marginTop: 0, alignSelf: 'flex-start' }}
-                />
-              )
-              : <Text style={s.sub}>Pesanan selesai.</Text>}
+            <View style={st.cardActions}>
+              {next
+                ? (
+                  <Btn
+                    title={`Ubah Status → ${STATUS_LABEL[next]}`}
+                    small
+                    onPress={() => advance(o)}
+                    style={{ marginTop: 0, alignSelf: 'flex-start' }}
+                  />
+                )
+                : <Text style={s.sub}>Pesanan selesai.</Text>}
+              <Btn
+                title="Lihat Detail & Lokasi →"
+                ghost
+                small
+                onPress={() => router.push({ pathname: '/orders/[id]', params: { id: o.id } })}
+                style={{ marginTop: 0, alignSelf: 'flex-start' }}
+              />
+            </View>
           </OrderCard>
         );
       })}
@@ -153,4 +162,5 @@ const st = StyleSheet.create({
   empty: { paddingVertical: S.xxl, borderTopWidth: 1, borderTopColor: C.lineLight },
   deny: { color: C.muted, marginTop: S.sm },
   errInline: { marginBottom: S.md },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.md },
 });

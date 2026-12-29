@@ -25,6 +25,8 @@ type OrderRow = {
   mockup_data: Order['mockupData'];
   design_side: string | null;
   designs: Partial<Record<SideKey, OrderSideDesign>> | null;
+  latitude: number | null;
+  longitude: number | null;
   status: string;
   created_at: string;
 };
@@ -44,6 +46,8 @@ const fromRow = (row: OrderRow): Order => ({
   mockupData: row.mockup_data,
   designSide: (row.design_side ?? undefined) as Order['designSide'],
   designs: row.designs ?? undefined,
+  latitude: row.latitude ?? undefined,
+  longitude: row.longitude ?? undefined,
   status: row.status as OrderStatus,
   createdAt: row.created_at,
 });
@@ -218,6 +222,8 @@ export async function createOrder(data: CreateOrderInput): Promise<Order> {
         mockup_data: data.mockupData,
         design_side: data.designSide ?? null,
         designs: designs ?? null,
+        latitude: data.latitude ?? null,
+        longitude: data.longitude ?? null,
       })
       .select('*')
       .single();

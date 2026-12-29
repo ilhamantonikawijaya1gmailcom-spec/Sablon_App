@@ -28,6 +28,8 @@ export type Order = {
   mockupData: { templateId: string; x: number; y: number; scale: number; designWidth: number; designHeight: number };
   designSide?: DesignSide; // sisi utama pesanan (pesanan lama belum punya field ini)
   designs?: Partial<Record<DesignSide, OrderSideDesign>>; // desain per sisi: depan, belakang, atau keduanya
+  latitude?: number | null; // titik lokasi pengiriman dari peta (opsional)
+  longitude?: number | null;
   status: OrderStatus;
   createdAt: string;
 };
