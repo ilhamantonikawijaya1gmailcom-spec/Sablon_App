@@ -1,4 +1,4 @@
-# Dokumentasi Demo — Modul 2 (State, Hooks, & Navigasi Page) pada Sablon_App
+# Dokumentasi Demo — Modul 2 (State, Hooks, & Navigasi Page) pada Rill Sablon
 
 Dokumen ini ditulis berdasarkan kode yang **benar-benar ada** di project. Nomor baris adalah posisi saat dokumen dibuat dan bisa bergeser sedikit jika kode diubah.
 

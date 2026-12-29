@@ -1,9 +1,13 @@
+import { Feather } from '@expo/vector-icons';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
-import { Pressable, ScrollView, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
+import DisplayTitle from '@/components/DisplayTitle';
+import Screen from '@/components/Screen';
+import ScreenHeader from '@/components/ScreenHeader';
 import { resolveHelp } from '@/data/helpTopics';
-import { s } from '@/utils/theme';
+import { C, F, S, s } from '@/utils/theme';
 
 // Catch-All Route: satu file menangani banyak tingkat path di bawah /bantuan,
 // mis. /bantuan/cara-pesan, /bantuan/ukuran, /bantuan/ukuran/regular.
@@ -18,28 +22,61 @@ export default function BantuanDetailScreen() {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/bantuan'));
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.pad}>
-      <Text style={[s.sub, { marginBottom: 6 }]}>/bantuan/{parts.join('/')}</Text>
+    <Screen header={<ScreenHeader eyebrow="(INFO) — PANDUAN" back onBack={goBack} fallback="/bantuan" close />}>
+      <Text style={st.crumb}>/bantuan/{parts.join('/')}</Text>
       {page ? (
         <>
-          <Text style={[s.h1, { marginBottom: 12 }]}>{page.title}</Text>
-          {page.body.map((line) => <Text key={line} style={[s.txt, { fontSize: 15, marginBottom: 8 }]}>{line}</Text>)}
+          <DisplayTitle size="l" style={st.title}>{page.title}</DisplayTitle>
+          <View style={st.body}>
+            {page.body.map((line) => (
+              <Text key={line} style={st.para}>{line}</Text>
+            ))}
+          </View>
           {page.links?.map((l) => (
             <Link key={l.href} href={l.href as any} asChild>
-              <Pressable style={s.card}>
-                <Text style={[s.txt, { fontWeight: '700', marginBottom: 0 }]}>{l.label}  ›</Text>
+              <Pressable style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]} accessibilityRole="link">
+                <Text style={st.rowTxt}>{l.label}</Text>
+                <Feather name="arrow-right" size={18} color={C.ink} />
               </Pressable>
             </Link>
           ))}
         </>
       ) : (
         <>
-          <Text style={s.h1}>Halaman tidak ditemukan</Text>
-          <Text style={[s.sub, { marginTop: 8 }]}>Topik bantuan yang kamu cari belum tersedia.</Text>
-          <Btn title="Ke Daftar Bantuan" onPress={() => router.replace('/bantuan')} />
+          <DisplayTitle size="m">Halaman tidak ditemukan</DisplayTitle>
+          <Text style={[s.body, st.notFound]}>Topik bantuan yang kamu cari belum tersedia.</Text>
+          <Btn title="Ke Daftar Bantuan" onPress={() => router.replace('/bantuan')} style={{ marginTop: S.lg }} />
         </>
       )}
-      <Btn title="Kembali" ghost onPress={goBack} />
-    </ScrollView>
+      <Pressable onPress={goBack} hitSlop={8} style={st.back} accessibilityRole="button">
+        <Text style={st.backTxt}>← Kembali</Text>
+      </Pressable>
+    </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  crumb: { ...s.monoMuted, marginBottom: S.md },
+  title: { marginBottom: S.lg },
+  body: { marginBottom: S.md },
+  para: { fontFamily: F.body, fontSize: 15, lineHeight: 24, color: C.ink, marginBottom: 12 },
+  notFound: { color: C.muted, marginTop: S.sm },
+  row: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.lineLight,
+    paddingVertical: 14,
+  },
+  rowTxt: { fontFamily: F.medium, fontSize: 15, color: C.ink, flex: 1 },
+  back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: S.xxl },
+  backTxt: {
+    fontFamily: F.mono,
+    fontSize: 10.5,
+    letterSpacing: 1.4,
+    color: C.ink,
+  },
+});

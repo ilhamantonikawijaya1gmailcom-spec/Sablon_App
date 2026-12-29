@@ -3,16 +3,21 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
-  ActivityIndicator,
+  Pressable,
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
   Alert,
+  ScrollView,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Btn from '@/components/Btn';
 import { supabase } from '../../lib/supabase';
+import { C, F, S, s } from '@/utils/theme';
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -42,7 +47,7 @@ export default function LoginScreen() {
 
     try {
       if (isRegistering) {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
           options: {
@@ -55,8 +60,10 @@ export default function LoginScreen() {
 
         if (error) {
           setErrorMsg(error.message);
-        } else {
+        } else if (data.session) {
           Alert.alert('Berhasil', 'Akun berhasil didaftarkan! Selamat datang.');
+        } else {
+          Alert.alert('Berhasil', 'Akun berhasil didaftarkan. Cek email kamu untuk verifikasi, lalu masuk.');
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -75,114 +82,170 @@ export default function LoginScreen() {
     }
   };
 
+  const switchMode = (register: boolean) => {
+    if (loading || register === isRegistering) return;
+    setIsRegistering(register);
+    setErrorMsg(null);
+  };
+
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={st.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.card}>
-        <Text style={styles.title}>
-          {isRegistering ? 'Daftar Akun Sablon' : 'Masuk ke Aplikasi'}
+      <StatusBar style="dark" />
+      <ScrollView
+        contentContainerStyle={[
+          st.content,
+          { paddingTop: insets.top + S.xxxl, paddingBottom: insets.bottom + S.xxxl },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={st.wordmark}>RILL SABLON</Text>
+        <Text style={[s.label, st.eyebrow]}>(01) — ACCOUNT</Text>
+
+        <Text style={[s.displayXL, st.title]}>
+          {isRegistering ? 'Buat akun baru.' : 'Masuk ke ruang desainmu.'}
         </Text>
-        <Text style={styles.subtitle}>
+        <Text style={[s.body, st.subtitle]}>
           {isRegistering
-            ? 'Buat akun untuk mulai memesan kaos custom'
-            : 'Masuk untuk melihat pesanan dan desain Anda'}
+            ? 'Buat akun untuk mulai memesan kaos custom.'
+            : 'Masuk untuk melihat pesanan dan desain Anda.'}
         </Text>
+
+        <View style={st.segment}>
+          <Pressable
+            onPress={() => switchMode(false)}
+            disabled={loading}
+            style={[st.segItem, !isRegistering && st.segItemActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !isRegistering }}
+          >
+            <Text style={[st.segTxt, !isRegistering && st.segTxtActive]}>MASUK</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => switchMode(true)}
+            disabled={loading}
+            style={[st.segItem, isRegistering && st.segItemActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isRegistering }}
+          >
+            <Text style={[st.segTxt, isRegistering && st.segTxtActive]}>DAFTAR</Text>
+          </Pressable>
+        </View>
 
         {isRegistering && (
-          <TextInput
-            style={styles.input}
-            placeholder="Nama Lengkap"
-            placeholderTextColor="#6b7280"
-            value={fullName}
-            onChangeText={setFullName}
-            autoCapitalize="words"
-            editable={!loading}
-          />
+          <>
+            <Text style={st.fieldLabel}>Nama Lengkap</Text>
+            <TextInput
+              style={s.input}
+              placeholder="Nama lengkap"
+              placeholderTextColor={C.muted}
+              value={fullName}
+              onChangeText={setFullName}
+              autoCapitalize="words"
+              editable={!loading}
+              returnKeyType="next"
+            />
+          </>
         )}
 
+        <Text style={st.fieldLabel}>Email</Text>
         <TextInput
-          style={styles.input}
-          placeholder="Email"
-          placeholderTextColor="#6b7280"
+          style={s.input}
+          placeholder="nama@email.com"
+          placeholderTextColor={C.muted}
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
           editable={!loading}
+          returnKeyType="next"
         />
 
+        <Text style={st.fieldLabel}>Password</Text>
         <TextInput
-          style={styles.input}
-          placeholder="Password (min. 6 karakter)"
-          placeholderTextColor="#6b7280"
+          style={s.input}
+          placeholder="Minimal 6 karakter"
+          placeholderTextColor={C.muted}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
           autoCapitalize="none"
           editable={!loading}
+          returnKeyType="done"
+          onSubmitEditing={handleAuth}
         />
 
-        {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
+        {errorMsg && <Text style={[s.err, st.error]}>{errorMsg}</Text>}
 
-        <TouchableOpacity
-          style={[styles.button, loading && styles.buttonDisabled]}
+        <Btn
+          title={loading ? 'Memproses...' : isRegistering ? 'Daftar Sekarang →' : 'Masuk →'}
           onPress={handleAuth}
           disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>
-              {isRegistering ? 'Daftar Sekarang' : 'Masuk'}
-            </Text>
-          )}
-        </TouchableOpacity>
+          style={st.submit}
+        />
 
-        <TouchableOpacity
-          style={styles.switchBtn}
-          onPress={() => {
-            setIsRegistering(!isRegistering);
-            setErrorMsg(null);
-          }}
+        <Pressable
+          onPress={() => switchMode(!isRegistering)}
           disabled={loading}
+          style={st.switchBtn}
+          accessibilityRole="button"
         >
-          <Text style={styles.switchText}>
-            {isRegistering
-              ? 'Sudah punya akun? Masuk di sini'
-              : 'Belum punya akun? Daftar di sini'}
+          <Text style={st.switchTxt}>
+            {isRegistering ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}
           </Text>
-        </TouchableOpacity>
-      </View>
+        </Pressable>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#f5f5f5' },
-  card: { backgroundColor: '#fff', padding: 24, borderRadius: 16, elevation: 3 },
-  title: { fontSize: 22, fontWeight: '700', marginBottom: 6, color: '#111' },
-  subtitle: { fontSize: 14, color: '#666', marginBottom: 20 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
-    fontSize: 15,
+const st = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.paper },
+  content: { paddingHorizontal: S.gutter, minHeight: '100%' },
+  wordmark: {
+    fontFamily: F.monoMedium,
+    fontSize: 13,
+    letterSpacing: 4,
+    color: C.ink,
   },
-  errorText: { color: '#dc2626', marginBottom: 12, fontSize: 13 },
-  button: {
-    backgroundColor: '#111827',
-    padding: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 4,
+  eyebrow: { marginTop: 8 },
+  title: { marginTop: 28 },
+  subtitle: { color: C.muted, marginTop: 12, marginBottom: 28 },
+  segment: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: C.lineLight,
+    marginBottom: 28,
   },
-  buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 15 },
-  switchBtn: { marginTop: 16, alignItems: 'center' },
-  switchText: { color: '#2563eb', fontSize: 14, fontWeight: '500' },
+  segItem: {
+    minHeight: 44,
+    paddingVertical: 12,
+    marginRight: 28,
+    justifyContent: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: 'transparent',
+    marginBottom: -1,
+  },
+  segItemActive: { borderBottomColor: C.ink },
+  segTxt: {
+    fontFamily: F.mono,
+    fontSize: 10.5,
+    letterSpacing: 1.4,
+    color: C.muted,
+  },
+  segTxtActive: { color: C.ink },
+  fieldLabel: { ...s.label, marginBottom: 2 },
+  error: { marginTop: 4, marginBottom: 4 },
+  submit: { marginTop: 20 },
+  switchBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  switchTxt: {
+    fontFamily: F.body,
+    fontSize: 13,
+    color: C.ink,
+    textDecorationLine: 'underline',
+  },
 });

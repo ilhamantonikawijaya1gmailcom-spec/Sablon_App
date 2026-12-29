@@ -36,11 +36,10 @@ const STATUS_MESSAGE: Record<OrderStatus, { title: string; body: (id: string) =>
   },
   completed: {
     title: 'Pesanan Selesai — Siap Diambil',
-    body: (id) => `Pesanan ${id} sudah selesai dan siap diambil di outlet Sablon App.`,
+    body: (id) => `Pesanan ${id} sudah selesai dan siap diambil di outlet Rill Sablon.`,
   },
 };
 
-// Konfirmasi instan ke pelanggan setelah pesanan dibuat (tanpa memaksa prompt izin).
 export async function notifyNewOrder(orderId: string): Promise<void> {
   if (!(await hasNotificationPermission())) return;
   await sendLocalNotification({
@@ -50,8 +49,6 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
   });
 }
 
-// Dipanggil Admin saat status berubah: kirim remote push bila perangkat sudah mendaftarkan token,
-// jika tidak/gagal jatuh ke notifikasi lokal instan agar pelanggan tetap mendapat kabar.
 export async function notifyOrderStatusChanged(orderId: string, status: OrderStatus): Promise<void> {
   if (status === 'completed') await ensurePickupReminder(orderId);
 
@@ -72,7 +69,6 @@ export async function notifyOrderStatusChanged(orderId: string, status: OrderSta
   await sendLocalNotification(content);
 }
 
-// Pengingat pengambilan harian (09.00) untuk pesanan yang sudah selesai; satu ID notifikasi per pesanan.
 export async function ensurePickupReminder(
   orderId: string,
 ): Promise<{ ok: boolean; reminder?: OrderReminder; message: string }> {
@@ -86,7 +82,7 @@ export async function ensurePickupReminder(
   try {
     const notificationId = await scheduleDailyReminder(PICKUP_REMINDER_HOUR, PICKUP_REMINDER_MINUTE, {
       title: 'Pengingat Pengambilan',
-      body: `Pesanan ${orderId} sudah siap diambil di outlet Sablon App.`,
+      body: `Pesanan ${orderId} sudah siap diambil di outlet Rill Sablon.`,
       data: { ...orderPayload(orderId), type: 'pickup_reminder' },
     });
     const reminder: OrderReminder = {

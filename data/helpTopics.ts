@@ -30,8 +30,8 @@ export function resolveHelp(slug: string[]): HelpPage | null {
       title: 'Cara Memesan',
       body: [
         '1. Tekan "Mulai Design", lalu pilih model, warna, dan ukuran kaos.',
-        '2. Upload desain dari galeri (PNG, JPG, atau JPEG).',
-        '3. Atur posisi dan ukuran desain pada mockup.',
+        '2. Pilih sisi DEPAN atau BELAKANG, lalu upload desain (bisa salah satu sisi saja atau keduanya). Format: PNG, JPG, WebP, GIF, BMP, dan lainnya.',
+        '3. Pilih sisi DEPAN/BELAKANG pada layar Atur Mockup, lalu atur posisi dan ukuran desain.',
         '4. Isi data pemesan, lalu kirim pesanan.',
         '5. Pantau perkembangan pesanan di menu "Pesanan Saya".',
       ],
@@ -59,7 +59,10 @@ export function resolveHelp(slug: string[]): HelpPage | null {
     if (isModel(sub)) {
       return {
         title: `Ukuran Kaos ${MODEL_LABEL[sub]}`,
-        body: [`Ukuran tersedia: ${sizesOf(sub).join(', ')}.`, 'Warna tersedia: Black dan White.'],
+        body: [
+          `Ukuran tersedia: ${sizesOf(sub).join(', ')}.`,
+          'Warna tersedia: Pure White, Jet Black, Navy Blue, Bright Red, Pastel Blue, Forest Green, Yellow, Light Grey.',
+        ],
         links: [{ label: 'Lihat Panduan Ukuran', href: '/bantuan/ukuran' }],
       };
     }

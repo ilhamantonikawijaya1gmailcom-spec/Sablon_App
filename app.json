@@ -1,17 +1,18 @@
 {
   "expo": {
-    "name": "sablon-app",
+    "name": "Rill Sablon",
     "slug": "sablon-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.ilhamantonika.sablonapp",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F0F11",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -28,10 +29,12 @@
       [
         "expo-notifications",
         {
-          "color": "#FF4D3D",
+          "color": "#D51F2B",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      "expo-video",
+      "expo-font"
     ],
     "scheme": "sablonapp",
     "extra": {

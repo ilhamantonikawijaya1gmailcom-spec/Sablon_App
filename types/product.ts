@@ -1,33 +1,28 @@
-// Bentuk data MENTAH dari DummyJSON (https://dummyjson.com/products/category/mens-shirts).
-export interface ApiProduct {
-  id: number;
+// Bentuk data MENTAH dari Flickr public feed
+// (https://api.flickr.com/services/feeds/photos_public.gne?tags=tshirtgraphic&format=json&nojsoncallback=1).
+export interface FlickrFeedItem {
   title: string;
-  description: string;
-  category: string;
-  price: number;
-  discountPercentage: number;
-  rating: number;
-  stock: number;
-  brand?: string;      // tidak selalu ada di respons
-  thumbnail: string;
-  images: string[];
+  link: string;
+  author: string;
+  tags: string;
+  published: string;
+  media: { m: string };
 }
 
-export interface ApiProductList {
-  products: ApiProduct[];
-  total: number;
-  skip: number;
-  limit: number;
+export interface FlickrFeed {
+  title?: string;
+  link?: string;
+  items: FlickrFeedItem[];
 }
 
-// Bentuk data yang dipakai aplikasi (hasil rapikan dari ApiProduct).
+// Bentuk data yang dipakai aplikasi (hasil rapikan dari FlickrFeedItem).
 export interface ShirtProduct {
   id: number;
   title: string;
+  brand: string;        // kreator foto di Flickr
   description: string;
-  price: number;       // dalam USD, apa adanya dari API
-  rating: number;
-  stock: number;
-  brand: string;
-  thumbnail: string;
+  thumbnail: string;    // versi 640px (_z) untuk kartu grid
+  image: string;        // versi 1024px (_b) untuk halaman detail
+  sourceUrl: string;    // halaman asli di Flickr (atribusi)
+  tags: string[];
 }

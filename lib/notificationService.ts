@@ -8,22 +8,23 @@ import { C } from '@/utils/theme';
 export const DEFAULT_CHANNEL_ID = 'default';
 export const ORDER_CHANNEL_ID = 'orders';
 
-// Handler latar depan: atur di level modul (di luar komponen) agar banner tetap tampil saat app terbuka.
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+// Handler notifikasi hanya untuk Android/iOS; di web expo-notifications tidak mendukungnya (cukup dilewati).
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
-// Kanal Android wajib (Android 8.0+) dan harus dibuat sebelum izin/token di Android 13+.
 export async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(DEFAULT_CHANNEL_ID, {
-    name: 'Notifikasi Sablon App',
-    description: 'Notifikasi umum aplikasi Sablon App',
+    name: 'Notifikasi Rill Sablon',
+    description: 'Notifikasi umum aplikasi Rill Sablon',
     importance: Notifications.AndroidImportance.MAX,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: C.accent,
@@ -46,7 +47,6 @@ export async function ensureAndroidChannel(): Promise<void> {
 const isGranted = (p: Notifications.NotificationPermissionsStatus) =>
   p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
 
-// Cek izin tanpa memunculkan prompt.
 export async function hasNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   try {
@@ -56,7 +56,6 @@ export async function hasNotificationPermission(): Promise<boolean> {
   }
 }
 
-// Minta izin notifikasi sekali; dipakai notifikasi lokal maupun token push.
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   try {
@@ -77,7 +76,7 @@ export type PushRegistrationResult = {
   message: string;
 };
 
-// 4 langkah push jarak jauh: perangkat fisik -> kanal Android -> izin -> ExponentPushToken.
+// #demo6 token push - perangkat fisik -> izin/kanal -> projectId -> getExpoPushTokenAsync
 export async function registerForPushNotificationsAsync(): Promise<PushRegistrationResult> {
   if (Platform.OS === 'web') {
     return { status: 'unsupported', message: 'Push notification tidak didukung di web.' };
@@ -121,10 +120,10 @@ function buildContent({ title, body, data }: NotificationContent): Notifications
   return { title, body, data: data ?? {}, sound: 'default' };
 }
 
-// Trigger instan: di Android pakai channel 'orders' agar heads-up (trigger null jatuh ke channel fallback).
 const immediateTrigger: Notifications.NotificationTriggerInput =
   Platform.OS === 'android' ? { channelId: ORDER_CHANNEL_ID } : null;
 
+// #demo6 notifikasi lokal - instan (konfirmasi pesanan baru & fallback status)
 export async function sendLocalNotification(content: NotificationContent): Promise<string> {
   return Notifications.scheduleNotificationAsync({
     content: buildContent(content),
@@ -136,7 +135,7 @@ export type RemotePushResult = { ok: boolean; message?: string };
 
 type ExpoPushTicket = { status: 'ok' | 'error'; id?: string; message?: string; details?: { error?: string } };
 
-// Kirim push jarak jauh lewat Expo Push Service (di aplikasi nyata peran ini dipegang backend).
+// #demo6 push jarak jauh - kirim ke Expo Push Service pakai token
 export async function sendRemotePushAsync(token: string, content: NotificationContent): Promise<RemotePushResult> {
   if (Platform.OS === 'web') return { ok: false, message: 'Push jarak jauh tidak didukung di web.' };
   try {
@@ -163,6 +162,7 @@ export async function sendRemotePushAsync(token: string, content: NotificationCo
   }
 }
 
+// #demo6 notifikasi terjadwal - pengingat harian (DAILY)
 export async function scheduleDailyReminder(hour: number, minute: number, content: NotificationContent): Promise<string> {
   return Notifications.scheduleNotificationAsync({
     content: buildContent(content),
@@ -188,6 +188,7 @@ type NotificationRouter = {
   replace: (href: Href) => void;
 };
 
+// #demo6 penerima & perutean - payload orderId/screen -> layar tujuan
 export function routeToNotificationScreen(data: Record<string, unknown> | null | undefined, router: NotificationRouter): void {
   const payload = data ?? {};
   const orderId = typeof payload.orderId === 'string' && payload.orderId.trim() ? payload.orderId.trim() : null;

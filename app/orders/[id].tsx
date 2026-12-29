@@ -1,9 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Btn from '@/components/Btn';
-import { OrderMockup } from '@/components/MockupViewer';
+import DisplayTitle from '@/components/DisplayTitle';
+import Loading from '@/components/Loading';
+import { getOrderSideDesigns, OrderMockupList } from '@/components/MockupViewer';
 import { fmtDate } from '@/components/OrderCard';
+import Screen from '@/components/Screen';
+import ScreenHeader from '@/components/ScreenHeader';
+import SpecList, { SpecRow } from '@/components/SpecList';
 import StatusTimeline from '@/components/StatusTimeline';
 import { getReminder, type OrderReminder } from '@/services/notificationStorage';
 import {
@@ -12,9 +17,10 @@ import {
   PICKUP_REMINDER_HOUR,
   PICKUP_REMINDER_MINUTE,
 } from '@/services/orderNotifications';
+import { colorLabel } from '@/data/shirtColors';
 import { getOrder } from '@/services/orderStorage';
 import { Order } from '@/types/order';
-import { s } from '@/utils/theme';
+import { C, F, R, S, s } from '@/utils/theme';
 
 const REMINDER_TIME = `${String(PICKUP_REMINDER_HOUR).padStart(2, '0')}.${String(PICKUP_REMINDER_MINUTE).padStart(2, '0')}`;
 
@@ -60,68 +66,137 @@ export default function OrderDetailScreen() {
     }
   };
 
+  const header = <ScreenHeader eyebrow="DETAIL PESANAN" back fallback="/orders" />;
+
   if (!loaded) {
     return (
-      <View style={[s.screen, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#fff" />
-      </View>
+      <Screen header={header}>
+        <Loading label="Memuat pesanan..." />
+      </Screen>
     );
   }
   if (!o) {
     return (
-      <View style={[s.screen, s.pad]}>
-        <Text style={s.h2}>Pesanan tidak ditemukan</Text>
-        <Text style={s.sub}>Pesanan “{id}” tidak ada di perangkat ini.</Text>
+      <Screen header={header}>
+        <DisplayTitle size="m">Pesanan tidak ditemukan</DisplayTitle>
+        <Text style={[s.sub, { marginTop: S.sm, marginBottom: S.xxl }]}>
+          Pesanan “{id}” tidak ada di perangkat ini.
+        </Text>
         <Btn title="Lihat Semua Pesanan" onPress={() => router.replace('/orders')} />
-      </View>
+      </Screen>
     );
   }
-  const row = (k: string, v: string) => <Text style={s.txt}><Text style={{ color: '#9A9AA2' }}>{k}: </Text>{v || '-'}</Text>;
+  const sides = getOrderSideDesigns(o);
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.pad}>
-      <OrderMockup order={o} />
-      <View style={[s.card, { marginTop: 14 }]}>
-        {row('Order ID', o.id)}{row('Tanggal', fmtDate(o.createdAt))}{row('Customer', `${o.customerName} (${o.phone})`)}
-        {row('Alamat', o.address)}{row('Model', o.shirtModel)}{row('Color', o.shirtColor)}
-        {row('Size', o.size)}{row('Quantity', String(o.quantity))}{row('Notes', o.notes)}
-        <Image source={{ uri: o.designImage }} style={{ width: 70, height: 70, marginTop: 8 }} resizeMode="contain" />
+    <Screen header={header}>
+      <OrderMockupList order={o} />
+
+      <View style={st.titleBlock}>
+        <DisplayTitle size="m">{o.shirtModel}</DisplayTitle>
+        <Text selectable style={st.orderId}>{o.id}</Text>
       </View>
-      <Text style={s.h2}>Status</Text>
+
+      <SpecList>
+        <SpecRow label="Tanggal" value={fmtDate(o.createdAt)} />
+        <SpecRow label="Customer" value={`${o.customerName} (${o.phone})`} />
+        <SpecRow label="Alamat" value={o.address || '-'} />
+        <SpecRow label="Model" value={o.shirtModel} />
+        <SpecRow label="Color" value={colorLabel(o.shirtColor)} />
+        <SpecRow label="Sisi" value={sides.length === 2 ? 'Depan & Belakang' : sides[0]?.side === 'back' ? 'Belakang' : 'Depan'} />
+        <SpecRow label="Size" value={o.size} />
+        <SpecRow label="Quantity" value={String(o.quantity)} />
+        <SpecRow label="Notes" value={o.notes || '-'} />
+        <SpecRow
+          label="Desain"
+          value={
+            <View style={st.designsRow}>
+              {sides.map(({ side, design }) => (
+                <View key={side} style={st.designItem}>
+                  <Image
+                    source={{ uri: design.designImage }}
+                    style={st.design}
+                    resizeMode="contain"
+                  />
+                  <Text style={st.designLabel}>{side === 'back' ? 'BELAKANG' : 'DEPAN'}</Text>
+                </View>
+              ))}
+            </View>
+          }
+          last
+        />
+      </SpecList>
+
+      <Text style={st.sectionLabel}>Status</Text>
       <StatusTimeline status={o.status} />
+
       {o.status === 'completed' && (
-        <>
-          <Text style={s.h2}>Pengingat Pengambilan</Text>
-          <View style={s.card}>
-            {reminder ? (
-              <>
-                <Text style={s.txt}>Pengingat harian pukul {REMINDER_TIME} aktif.</Text>
-                <Text style={s.sub}>
-                  Kamu akan diingatkan tiap pagi sampai pengingat dibatalkan atau pesanan sudah diambil.
-                </Text>
-                <Btn
-                  title={busy ? 'Membatalkan...' : 'Batalkan Pengingat'}
-                  ghost
-                  onPress={disableReminder}
-                  disabled={busy}
-                />
-              </>
-            ) : (
-              <>
-                <Text style={s.sub}>
-                  Belum ada pengingat aktif. Aktifkan agar diingatkan tiap pagi pukul {REMINDER_TIME} untuk mengambil
-                  pesanan ini.
-                </Text>
-                <Btn
-                  title={busy ? 'Menyimpan...' : 'Aktifkan Pengingat Pengambilan'}
-                  onPress={enableReminder}
-                  disabled={busy}
-                />
-              </>
-            )}
-            {!!msg && <Text style={[s.txt, { marginTop: 8 }]}>{msg}</Text>}
-          </View>
-        </>
+        <View style={st.reminder}>
+          <Text style={st.sectionLabel}>Pengingat Pengambilan</Text>
+          {reminder ? (
+            <>
+              <Text style={s.txt}>Pengingat harian pukul {REMINDER_TIME} aktif.</Text>
+              <Text style={[s.sub, st.reminderBody]}>
+                Kamu akan diingatkan tiap pagi sampai pengingat dibatalkan atau pesanan sudah diambil.
+              </Text>
+              <Btn
+                title={busy ? 'Membatalkan...' : 'Batalkan Pengingat'}
+                ghost
+                onPress={disableReminder}
+                disabled={busy}
+                style={{ marginTop: S.lg }}
+              />
+            </>
+          ) : (
+            <>
+              <Text style={[s.sub, st.reminderBody]}>
+                Belum ada pengingat aktif. Aktifkan agar diingatkan tiap pagi pukul {REMINDER_TIME} untuk mengambil
+                pesanan ini.
+              </Text>
+              <Btn
+                title={busy ? 'Menyimpan...' : 'Aktifkan Pengingat Pengambilan'}
+                onPress={enableReminder}
+                disabled={busy}
+                style={{ marginTop: S.lg }}
+              />
+            </>
+          )}
+          {!!msg && <Text style={[s.txt, { marginTop: S.md }]}>{msg}</Text>}
+        </View>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  titleBlock: { marginTop: S.xl, marginBottom: S.lg },
+  orderId: {
+    fontFamily: F.mono,
+    fontSize: 12,
+    color: C.muted,
+    marginTop: 6,
+  },
+  designsRow: { flexDirection: 'row', gap: 12 },
+  designItem: { alignItems: 'center' },
+  design: {
+    width: 72,
+    height: 72,
+    backgroundColor: C.paperAlt,
+    borderRadius: R.media,
+  },
+  designLabel: {
+    fontFamily: F.mono,
+    fontSize: 9,
+    letterSpacing: 1,
+    color: C.muted,
+    marginTop: 4,
+  },
+  sectionLabel: { ...s.label, marginTop: S.xxl, marginBottom: S.md },
+  reminder: {
+    marginTop: S.lg,
+    borderWidth: 1,
+    borderColor: C.lineLight,
+    borderRadius: R.media,
+    padding: S.lg,
+  },
+  reminderBody: { marginTop: 6 },
+});

@@ -1,4 +1,4 @@
-# Dokumentasi Demo — Modul 3 (Asynchronous Programming & API Call) pada Sablon_App
+# Dokumentasi Demo — Modul 3 (Asynchronous Programming & API Call) pada Rill Sablon
 
 Dokumen ini ditulis dari kode yang **benar-benar ada** di project. Nomor baris bisa bergeser sedikit jika kode diubah.
 Rubrik penilaian Modul 3 (PDF hlm. 24, bagian Tugas Pekan Demo = 60%):

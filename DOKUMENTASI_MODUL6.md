@@ -1,4 +1,4 @@
-# Dokumentasi Demo — Modul 6 (Push Notification) pada Sablon_App
+# Dokumentasi Demo — Modul 6 (Push Notification) pada Rill Sablon
 
 Dokumen ini ditulis dari kode yang **benar-benar ada** di project. Nomor baris bisa bergeser sedikit jika kode diubah.
 Rubrik penilaian Modul 6 (bagian Tugas Pekan Demo = 70%):
@@ -23,7 +23,7 @@ Rubrik penilaian Modul 6 (bagian Tugas Pekan Demo = 70%):
    - `design_checked` → "Desain Sudah Dicek"
    - `printing` → "Pesanan Sedang Dicetak"
    - `completed` → "Pesanan Selesai — Siap Diambil" (sekaligus menjadwalkan pengingat, lihat poin 4).
-4. **Pengingat pengambilan terjadwal (lokal, `DAILY`)** — saat status pesanan menjadi `completed`, `ensurePickupReminder()` menjadwalkan notifikasi harian pukul **09.00** "Pengingat Pengambilan" (`"Pesanan #SB-xxxx sudah siap diambil di outlet Sablon App."`) dengan data `{ screen: '/orders/[id]', orderId }`. `notificationId` disimpan per pesanan di AsyncStorage (`services/notificationStorage.ts`). Pengingat bisa dibatalkan:
+4. **Pengingat pengambilan terjadwal (lokal, `DAILY`)** — saat status pesanan menjadi `completed`, `ensurePickupReminder()` menjadwalkan notifikasi harian pukul **09.00** "Pengingat Pengambilan" (`"Pesanan #SB-xxxx sudah siap diambil di outlet Rill Sablon."`) dengan data `{ screen: '/orders/[id]', orderId }`. `notificationId` disimpan per pesanan di AsyncStorage (`services/notificationStorage.ts`). Pengingat bisa dibatalkan:
    - dari **Detail Pesanan** (halaman **Pengingat Pengambilan** muncul hanya saat status `completed`): *Batalkan Pengingat* bila sudah diambil, atau *Aktifkan Pengingat Pengambilan* bila ingin mengaktifkan lagi;
    - dari menu **Notifikasi** bagian **Pengingat Pengambilan Aktif**.
 5. **Menu Notifikasi → "Pengaturan Notifikasi" (`/notifications`)** — bukan lagi ajang tombol uji acak. Isinya:
@@ -82,39 +82,39 @@ Rubrik penilaian Modul 6 (bagian Tugas Pekan Demo = 70%):
 
 | Materi Modul 6 | File : baris | Keterangan |
 |---|---|---|
-| Handler foreground | `lib/notificationService.ts`:12–19 | `setNotificationHandler` level modul |
-| Kanal Android | `lib/notificationService.ts`:22–44 | `default` & `orders`, `AndroidImportance.MAX` |
-| Cek izin tanpa prompt | `lib/notificationService.ts`:50–57 | `hasNotificationPermission` (dipakai konfirmasi pesanan baru & layar pengaturan) |
-| Minta izin | `lib/notificationService.ts`:60–72 | `ensureNotificationPermission` (`getPermissionsAsync` → `requestPermissionsAsync`) |
-| Validasi perangkat fisik | `lib/notificationService.ts`:85–87 | `Device.isDevice` |
-| Ambil `projectId` | `lib/notificationService.ts`:92 | `Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId` |
-| Ambil token Expo | `lib/notificationService.ts`:100 | `getExpoPushTokenAsync({ projectId })` |
-| Notifikasi lokal instan | `lib/notificationService.ts`:125–133 | `sendLocalNotification`, trigger `{ channelId }` (Android) / `null` (iOS) |
-| Remote push Expo | `lib/notificationService.ts`:140–164 | `sendRemotePushAsync` → `POST exp.host/--/api/v2/push/send`, cek ticket `status === 'ok'` |
-| Pengingat harian | `lib/notificationService.ts`:166–176 | `scheduleDailyReminder` (`DAILY`, `hour`, `minute`, `channelId`) |
-| Batalkan per ID | `lib/notificationService.ts`:178–180 | `cancelScheduledNotificationAsync(id)` |
-| Routing payload | `lib/notificationService.ts`:184–205 | whitelist + `orderId` → `/orders/[id]` + fallback `/` |
-| Store notifikasi diterima | `lib/notificationService.ts`:209–239 | `publishReceived`, `getLatestReceived`, `subscribeReceived` |
-| Pesan per status | `services/orderNotifications.ts`:19–41 | `PICKUP_REMINDER_HOUR/MINUTE`, `STATUS_MESSAGE` |
-| Konfirmasi pesanan baru | `services/orderNotifications.ts`:44–51 | `notifyNewOrder` (lokal instan, cek izin saja) |
-| Update status (remote → fallback lokal) | `services/orderNotifications.ts`:55–73 | `notifyOrderStatusChanged`; `completed` → `ensurePickupReminder`; token ada → `sendRemotePushAsync`; gagal → `sendLocalNotification` |
-| Jadwalkan pengingat pengambilan | `services/orderNotifications.ts`:76–104 | cek reminder lama → izin → `scheduleDailyReminder` → simpan `notificationId` |
-| Batalkan pengingat | `services/orderNotifications.ts`:106–112 | `cancelNotification(id)` + hapus record |
-| Storage token & pengingat | `services/notificationStorage.ts`:13–50 | `sablon_push_token_v1`, `sablon_order_reminders_v1` |
-| Listener diterima (foreground) | `app/_layout.tsx`:38 | `addNotificationReceivedListener(publishReceived)` |
-| Listener respons ketukan | `app/_layout.tsx`:39–49 | `addNotificationResponseReceivedListener`; belum login → `pendingPayload`; clear last response |
-| Pembersihan listener | `app/_layout.tsx`:50–53 | `receivedSub.remove()`, `responseSub.remove()` |
-| Perutean setelah sesi siap + cold start | `app/_layout.tsx`:57–72 | payload tertunda → route; `getLastNotificationResponse()` + dedupe `handledResponseId` + `clearLastNotificationResponse()` |
-| Register screen | `app/_layout.tsx`:105 | `notifications` → "Pengaturan Notifikasi" |
-| Tombol Beranda | `app/index.tsx`:60–62 | `<Link href="/notifications" asChild>` |
-| Admin mengubah status | `app/admin.tsx`:23–34 | `updateOrderStatus` → `load()` → `notifyOrderStatusChanged` |
-| Konfirmasi pesanan baru | `app/order-confirmation.tsx`:37–48 | setelah `createOrder` → `notifyNewOrder(order.id)` (baris 46) |
-| Pengaturan: aktifkan izin + token | `app/notifications.tsx`:46–79 | `handleEnable`: izin → token → simpan perangkat → `supabase.auth.updateUser` metadata |
-| Pengaturan: salin token | `app/notifications.tsx`:81–91 | `Clipboard.setStringAsync` |
-| Pengaturan: batalkan pengingat | `app/notifications.tsx`:93–104 | `cancelPickupReminder` → refresh daftar |
-| Pengaturan: UI | `app/notifications.tsx`:106–193 | section 113, 150, 180 |
-| Detail: pengingat pengambilan | `app/orders/[id].tsx`:39–61, 91–124 | `enableReminder` / `disableReminder` + kartu untuk status `completed` |
-| Detail: state tidak ditemukan/loading | `app/orders/[id].tsx`:63–78 | `ActivityIndicator`; "Pesanan tidak ditemukan" + tombol ke `/orders` |
+| Handler foreground | `lib/notificationService.ts`:15–22 | `setNotificationHandler` level modul |
+| Kanal Android | `lib/notificationService.ts`:26–48 | `default` & `orders`, `AndroidImportance.MAX` |
+| Cek izin tanpa prompt | `lib/notificationService.ts`:54–61 | `hasNotificationPermission` (dipakai konfirmasi pesanan baru & layar pengaturan) |
+| Minta izin | `lib/notificationService.ts`:65–77 | `ensureNotificationPermission` (`getPermissionsAsync` → `requestPermissionsAsync`) |
+| Validasi perangkat fisik | `lib/notificationService.ts`:92–94 | `Device.isDevice` |
+| Ambil `projectId` | `lib/notificationService.ts`:99 | `Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId` |
+| Ambil token Expo | `lib/notificationService.ts`:107 | `getExpoPushTokenAsync({ projectId })` |
+| Notifikasi lokal instan | `lib/notificationService.ts`:133–143 | `sendLocalNotification`, trigger `{ channelId }` (Android) / `null` (iOS) |
+| Remote push Expo | `lib/notificationService.ts`:153–177 | `sendRemotePushAsync` → `POST exp.host/--/api/v2/push/send`, cek ticket `status === 'ok'` |
+| Pengingat harian | `lib/notificationService.ts`:182–192 | `scheduleDailyReminder` (`DAILY`, `hour`, `minute`, `channelId`) |
+| Batalkan per ID | `lib/notificationService.ts`:196–198 | `cancelScheduledNotificationAsync(id)` |
+| Routing payload | `lib/notificationService.ts`:204–225 | whitelist + `orderId` → `/orders/[id]` + fallback `/` |
+| Store notifikasi diterima | `lib/notificationService.ts`:236–261 | `publishReceived`, `getLatestReceived`, `subscribeReceived` |
+| Pesan per status | `services/orderNotifications.ts`:20–42 | `PICKUP_REMINDER_HOUR/MINUTE`, `STATUS_MESSAGE` |
+| Konfirmasi pesanan baru | `services/orderNotifications.ts`:46–53 | `notifyNewOrder` (lokal instan, cek izin saja) |
+| Update status (remote → fallback lokal) | `services/orderNotifications.ts`:59–77 | `notifyOrderStatusChanged`; `completed` → `ensurePickupReminder`; token ada → `sendRemotePushAsync`; gagal → `sendLocalNotification` |
+| Jadwalkan pengingat pengambilan | `services/orderNotifications.ts`:82–110 | cek reminder lama → izin → `scheduleDailyReminder` → simpan `notificationId` |
+| Batalkan pengingat | `services/orderNotifications.ts`:114–120 | `cancelNotification(id)` + hapus record |
+| Storage token & pengingat | `services/notificationStorage.ts`:16–54 | `sablon_push_token_v1`, `sablon_order_reminders_v1` |
+| Listener diterima (foreground) | `app/_layout.tsx`:42 | `addNotificationReceivedListener(publishReceived)` |
+| Listener respons ketukan | `app/_layout.tsx`:43–53 | `addNotificationResponseReceivedListener`; belum login → `pendingPayload`; clear last response |
+| Pembersihan listener | `app/_layout.tsx`:54–57 | `receivedSub.remove()`, `responseSub.remove()` |
+| Perutean setelah sesi siap + cold start | `app/_layout.tsx`:64–79 | payload tertunda → route; `getLastNotificationResponse()` + dedupe `handledResponseId` + `clearLastNotificationResponse()` |
+| Register screen | `app/_layout.tsx`:112 | `notifications` → "Pengaturan Notifikasi" |
+| Tombol Beranda | `app/index.tsx`:61–63 | `<Link href="/notifications" asChild>` |
+| Admin mengubah status | `app/admin.tsx`:23–36 | `updateOrderStatus` → `load()` → `notifyOrderStatusChanged` |
+| Konfirmasi pesanan baru | `app/order-confirmation.tsx`:37–50 | setelah `createOrder` → `notifyNewOrder(order.id)` (baris 47) |
+| Pengaturan: aktifkan izin + token | `app/notifications.tsx`:50–83 | `handleEnable`: izin → token → simpan perangkat → `supabase.auth.updateUser` metadata |
+| Pengaturan: salin token | `app/notifications.tsx`:87–97 | `Clipboard.setStringAsync` |
+| Pengaturan: batalkan pengingat | `app/notifications.tsx`:101–112 | `cancelPickupReminder` → refresh daftar |
+| Pengaturan: UI | `app/notifications.tsx`:114–202 | section 121, 158, 188 |
+| Detail: pengingat pengambilan | `app/orders/[id].tsx`:41–63, 96–129 | `enableReminder` / `disableReminder` + kartu untuk status `completed` |
+| Detail: state tidak ditemukan/loading | `app/orders/[id].tsx`:65–81 | `ActivityIndicator`; "Pesanan tidak ditemukan" + tombol ke `/orders` |
 | Plugin config | `app.json`:28–34 | plugin `expo-notifications` |
 
 ---
@@ -159,7 +159,7 @@ ensurePickupReminder(orderId):
  → ensureNotificationPermission() → ditolak? return { ok: false }
  → const id = await scheduleDailyReminder(9, 0, {
      title: 'Pengingat Pengambilan',
-     body: `Pesanan ${orderId} sudah siap diambil di outlet Sablon App.`,
+     body: `Pesanan ${orderId} sudah siap diambil di outlet Rill Sablon.`,
      data: { screen: '/orders/[id]', orderId, type: 'pickup_reminder' }
    })   // trigger { type: DAILY, hour: 9, minute: 0, channelId: 'orders' }
  → saveReminder({ orderId, notificationId: id, kind: 'pickup', createdAt })  // AsyncStorage
@@ -241,7 +241,7 @@ Syarat umum: login, jalankan `npx expo start --go --clear`, scan QR dengan Expo 
 1. Di **Admin**, tekan **Ubah Status → Selesai** pada pesanan.
 2. Notifikasi "Pesanan Selesai — Siap Diambil" muncul; sistem otomatis menjadwalkan pengingat harian **09.00** (cek menu **Notifikasi** → **Pengingat Pengambilan Aktif** menampilkan `#SB-xxxx`; atau buka Detail Pesanan → kartu **Pengingat Pengambilan**).
 3. Uji pembatalan: di Detail Pesanan tekan **Batalkan Pengingat** → pengingat hilang dari daftar (setara pelanggan sudah mengambil pesanan). Tekan **Aktifkan Pengingat Pengambilan** untuk membuat lagi.
-4. Untuk melihat notifikasi terjadwal benar-benar muncul saat demo: ubah sementara `PICKUP_REMINDER_HOUR`/`PICKUP_REMINDER_MINUTE` di `services/orderNotifications.ts`:19–20 ke menit berikutnya (atau ubah `scheduleDailyReminder` ke `TIME_INTERVAL` 10 detik saat tantangan kode langsung), selesaikan pesanan, tunggu, lalu ketuk → Detail Pesanan. Kembalikan ke `9, 0` setelah selesai.
+4. Untuk melihat notifikasi terjadwal benar-benar muncul saat demo: ubah sementara `PICKUP_REMINDER_HOUR`/`PICKUP_REMINDER_MINUTE` di `services/orderNotifications.ts`:20–21 ke menit berikutnya (atau ubah `scheduleDailyReminder` ke `TIME_INTERVAL` 10 detik saat tantangan kode langsung), selesaikan pesanan, tunggu, lalu ketuk → Detail Pesanan. Kembalikan ke `9, 0` setelah selesai.
 
 ### 6.5 Uji push jarak jauh manual (opsional, bukti token berfungsi)
 1. Di menu **Notifikasi**, tekan **Salin Token**.
@@ -281,7 +281,7 @@ Lokal dipicu perangkat: konfirmasi pesanan baru, fallback update status, dan pen
 Karena token adalah alamat perangkat untuk push; bila token terdaftar, notifikasi dikirim lewat cloud (`sendRemotePushAsync`). Bila token belum ada atau Expo menolak/jaringan gagal, `notifyOrderStatusChanged` memakai `sendLocalNotification` supaya pelanggan tetap dapat kabar. Perubahan status sudah tersimpan lebih dulu, jadi kegagalan notifikasi tidak membatalkan pesanan.
 
 **3. Bagaimana token push didapat dan dipakai?**
-`registerForPushNotificationsAsync` (`lib/notificationService.ts`:81): cek web → cek `Device.isDevice` → kanal Android → izin → baca `projectId` → `getExpoPushTokenAsync({ projectId })`. Di layar Pengaturan, token disimpan ke AsyncStorage (`sablon_push_token_v1`) dan ke akun lewat `supabase.auth.updateUser({ data: { expo_push_token } })`. Saat Admin mengubah status, token dibaca `getStoredPushToken()` lalu dipakai `sendRemotePushAsync`.
+`registerForPushNotificationsAsync` (`lib/notificationService.ts`:88): cek web → cek `Device.isDevice` → kanal Android → izin → baca `projectId` → `getExpoPushTokenAsync({ projectId })`. Di layar Pengaturan, token disimpan ke AsyncStorage (`sablon_push_token_v1`) dan ke akun lewat `supabase.auth.updateUser({ data: { expo_push_token } })`. Saat Admin mengubah status, token dibaca `getStoredPushToken()` lalu dipakai `sendRemotePushAsync`.
 
 **4. Kapan notifikasi lokal instan benar-benar dikirim?**
 Dua tempat: (a) `notifyNewOrder` setelah pesanan berhasil dibuat, tapi hanya jika izin sudah aktif (`hasNotificationPermission`, tidak memaksa prompt); (b) fallback di `notifyOrderStatusChanged` saat remote push tidak terkirim/token tidak ada, dan izin diminta dulu lewat `ensureNotificationPermission`.
@@ -339,20 +339,20 @@ Dua jalan: Detail Pesanan (status `completed`) → tombol **Batalkan Pengingat**
 
 | Permintaan | Yang diubah |
 |---|---|
-| Ganti jam pengingat pengambilan jadi 19.30 | `services/orderNotifications.ts`:19–20 `PICKUP_REMINDER_HOUR = 19`, `PICKUP_REMINDER_MINUTE = 30` (tampilan di Detail Pesanan ikut otomatis) |
-| Uji cepat pengingat (10 detik) | ganti sementara `scheduleDailyReminder(...)` di `services/orderNotifications.ts`:87 dengan `TIME_INTERVAL` `seconds: 10` |
-| Ganti teks notifikasi status | `STATUS_MESSAGE` di `services/orderNotifications.ts`:24–41 |
-| Ganti teks konfirmasi pesanan baru | `notifyNewOrder` di `services/orderNotifications.ts`:46–50 |
-| Ganti isi pengingat pengambilan | `ensurePickupReminder` di `services/orderNotifications.ts`:87–91 |
-| Kirim lokal instan selalu (tanpa remote) untuk status | hapus blok token di `notifyOrderStatusChanged` (`services/orderNotifications.ts`:65–69) |
-| Tambah route tujuan payload (mis. `/upload-design`) | tambahkan ke `ALLOWED_SCREENS` di `lib/notificationService.ts`:184 |
-| Ubah fallback payload tak dikenal jadi `/orders` | `lib/notificationService.ts`:204 `router.replace('/')` → `router.replace('/orders')` |
-| Ubah pengingat jadi sekali besok pagi | ganti `scheduleDailyReminder` di `lib/notificationService.ts`:166–176 menjadi trigger `DATE` dengan `date` besok 09.00 |
-| Matikan suara notifikasi foreground | `lib/notificationService.ts`:16 `shouldPlaySound: false` |
-| Matikan getaran kanal Android | `lib/notificationService.ts`:38–42 set `enableVibrate: false` / hapus `vibrationPattern` |
-| Ganti warna aksen notifikasi Android | `app.json`:31 (`color`) dan `lightColor` di `lib/notificationService.ts`:29, 39 |
+| Ganti jam pengingat pengambilan jadi 19.30 | `services/orderNotifications.ts`:20–21 `PICKUP_REMINDER_HOUR = 19`, `PICKUP_REMINDER_MINUTE = 30` (tampilan di Detail Pesanan ikut otomatis) |
+| Uji cepat pengingat (10 detik) | ganti sementara `scheduleDailyReminder(...)` di `services/orderNotifications.ts`:93 dengan `TIME_INTERVAL` `seconds: 10` |
+| Ganti teks notifikasi status | `STATUS_MESSAGE` di `services/orderNotifications.ts`:25–42 |
+| Ganti teks konfirmasi pesanan baru | `notifyNewOrder` di `services/orderNotifications.ts`:48–52 |
+| Ganti isi pengingat pengambilan | `ensurePickupReminder` di `services/orderNotifications.ts`:93–97 |
+| Kirim lokal instan selalu (tanpa remote) untuk status | hapus blok token di `notifyOrderStatusChanged` (`services/orderNotifications.ts`:69–73) |
+| Tambah route tujuan payload (mis. `/upload-design`) | tambahkan ke `ALLOWED_SCREENS` di `lib/notificationService.ts`:204 |
+| Ubah fallback payload tak dikenal jadi `/orders` | `lib/notificationService.ts`:224 `router.replace('/')` → `router.replace('/orders')` |
+| Ubah pengingat jadi sekali besok pagi | ganti `scheduleDailyReminder` di `lib/notificationService.ts`:182–192 menjadi trigger `DATE` dengan `date` besok 09.00 |
+| Matikan suara notifikasi foreground | `lib/notificationService.ts`:19 `shouldPlaySound: false` |
+| Matikan getaran kanal Android | `lib/notificationService.ts`:42–46 set `enableVibrate: false` / hapus `vibrationPattern` |
+| Ganti warna aksen notifikasi Android | `app.json`:31 (`color`) dan `lightColor` di `lib/notificationService.ts`:33, 43 |
 | Konfirmasi pesanan baru juga minta izin | ganti `hasNotificationPermission` di `notifyNewOrder` jadi `ensureNotificationPermission` |
-| Hapus fitur pengingat pengambilan | hapus panggilan `ensurePickupReminder` di `notifyOrderStatusChanged` (baris 56) dan kartu di `app/orders/[id].tsx`:91–124 |
+| Hapus fitur pengingat pengambilan | hapus panggilan `ensurePickupReminder` di `notifyOrderStatusChanged` (baris 60) dan kartu di `app/orders/[id].tsx`:96–129 |
 
 ---
 

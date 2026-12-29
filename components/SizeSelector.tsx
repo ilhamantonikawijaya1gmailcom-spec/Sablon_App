@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Size } from '../types/shirt';
 import { s } from '../utils/theme';
 import Chip from './Chip';
@@ -10,8 +10,8 @@ export default function SizeSelector({ value, available, onChange }: {
 }) {
   return (
     <View>
-      <Text style={s.h2}>Size</Text>
-      <View style={s.row}>
+      <Text style={[s.label, st.label]}>Ukuran</Text>
+      <View style={[s.row, st.row]}>
         {ALL.map((z) => (
           <Chip key={z} label={z} active={value === z} disabled={!!available && !available.includes(z)} onPress={() => onChange(z)} />
         ))}
@@ -19,3 +19,8 @@ export default function SizeSelector({ value, available, onChange }: {
     </View>
   );
 }
+
+const st = StyleSheet.create({
+  label: { marginBottom: 12 },
+  row: { gap: 8 },
+});

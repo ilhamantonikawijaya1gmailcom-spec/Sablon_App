@@ -1,4 +1,4 @@
-# Dokumentasi Demo — Modul 5 (Device Access) pada Sablon_App
+# Dokumentasi Demo — Modul 5 (Device Access) pada Rill Sablon
 
 Dokumen ini ditulis dari kode yang **benar-benar ada** di project. Nomor baris bisa bergeser sedikit jika kode diubah.
 Rubrik penilaian Modul 5 (bagian Tugas Pekan Demo = 60%):
@@ -18,10 +18,10 @@ Pada aplikasi ini **hanya satu** library Device Access dari modul yang dipakai, 
 
 ## 1. Fitur baru
 
-1. **Document Picker (expo-document-picker)** — Tombol **Choose from File** di halaman *Upload Design*. Pengguna memilih file gambar (PNG/JPG/JPEG) dari penyimpanan perangkat. Ini menggantikan tombol galeri sebelumnya (*Choose from Gallery*), dengan lokasi yang sama di alur desain.
+1. **Document Picker (expo-document-picker)** — Tombol **Pilih File Desain** di halaman *Upload Design*. Pengguna memilih file gambar (semua format gambar: PNG, JPG, WebP, GIF, BMP, HEIC, dll.) dari penyimpanan perangkat. Desain bisa diisi untuk sisi **Depan** saja, **Belakang** saja, atau keduanya. Ini menggantikan tombol galeri sebelumnya (*Choose from Gallery*), dengan lokasi yang sama di alur desain.
 2. **Haptics (expo-haptics)** — Saat tombol **Kirim Pesanan** di halaman *Konfirmasi Pesanan* ditekan, perangkat memberi **umpan balik getar**. Getar tambahan juga dipicu saat pesanan berhasil (success) atau gagal (error).
 
-**Integrasi dengan modul sebelumnya:** Document Picker masuk ke alur desain (Modul 1) lewat komponen `DesignUploader` yang sudah ada; hasil file dipakai oleh mockup editor (`draft.designUri` + `designSize`). Haptics memakai tombol `Btn` dan alur `submit()` yang sudah ada di `order-confirmation.tsx` (Modul 1–2), tanpa mengubah logika penyimpanan pesanan.
+**Integrasi dengan modul sebelumnya:** Document Picker masuk ke alur desain (Modul 1) lewat komponen `DesignUploader`; hasil file dipakai oleh mockup editor (`draft.designs[side].designUri` + `designSize`, per sisi depan/belakang). Haptics memakai tombol `Btn` dan alur `submit()` yang sudah ada di `order-confirmation.tsx` (Modul 1–2), tanpa mengubah logika penyimpanan pesanan.
 
 ---
 
@@ -30,7 +30,7 @@ Pada aplikasi ini **hanya satu** library Device Access dari modul yang dipakai, 
 **Diubah:**
 | File | Perubahan |
 |---|---|
-| `components/DesignUploader.tsx` | Ganti `expo-image-picker` → `expo-document-picker`; tombol *Choose from Gallery* → *Choose from File*; dimensi gambar dibaca via `Image.getSize` |
+| `components/DesignUploader.tsx` | Ganti `expo-image-picker` → `expo-document-picker`; tombol *Choose from Gallery* → *Pilih File Desain*; filter `image/*` (semua format gambar); validasi `isImageAsset`; dimensi gambar dibaca via `Image.getSize` |
 | `app/order-confirmation.tsx` | + import `expo-haptics`; getar saat tombol ditekan + notifikasi sukses/gagal |
 | `package.json` | + `expo-document-picker`, `expo-haptics`; hapus paket device access yang tidak dipakai |
 | `app.json` | Hapus config plugin device access yang tidak dipakai (lokasi/kamera/biometrik) |
@@ -60,33 +60,34 @@ Pada aplikasi ini **hanya satu** library Device Access dari modul yang dipakai, 
 | Materi Modul 5 | File : baris | Keterangan |
 |---|---|---|
 | Import `expo-document-picker` | `components/DesignUploader.tsx`:3 | `import * as DocumentPicker from 'expo-document-picker'` |
-| `getDocumentAsync()` | `components/DesignUploader.tsx`:18 | Membuka UI pilih file → `Promise<DocumentPickerResult>` |
-| Filter tipe file | `components/DesignUploader.tsx`:19 | `type: ['image/png', 'image/jpeg']` |
-| Membedakan canceled vs success | `components/DesignUploader.tsx`:23 | `if (res.canceled) return;` |
-| Mengambil `assets[0]` | `components/DesignUploader.tsx`:25 | `DocumentPickerAsset` |
-| Membaca metadata (`mimeType`, `name`, `uri`) | `components/DesignUploader.tsx`:25–28 | validasi format PNG/JPG |
-| Membaca dimensi gambar | `components/DesignUploader.tsx`:30–34 | `Image.getSize(uri, (w,h)=>…)` (picker tidak memberi width/height) |
-| Tombol *Choose from File* | `components/DesignUploader.tsx`:41 | Memicu `pick()` |
-| Import `expo-haptics` | `app/order-confirmation.tsx`:1 | `import * as Haptics from 'expo-haptics'` |
-| Haptics saat tombol ditekan | `app/order-confirmation.tsx`:30 | `Haptics.impactAsync(ImpactFeedbackStyle.Medium)` |
-| Haptics notifikasi sukses | `app/order-confirmation.tsx`:42 | `Haptics.notificationAsync(NotificationFeedbackType.Success)` |
-| Haptics notifikasi gagal | `app/order-confirmation.tsx`:46 | `Haptics.notificationAsync(NotificationFeedbackType.Error)` |
+| `getDocumentAsync()` | `components/DesignUploader.tsx`:38 | Membuka UI pilih file → `Promise<DocumentPickerResult>` |
+| Filter tipe file | `components/DesignUploader.tsx`:39 | `type: 'image/*'` (semua format gambar) |
+| Membedakan canceled vs success | `components/DesignUploader.tsx`:45 | `if (res.canceled) return;` |
+| Mengambil `assets[0]` | `components/DesignUploader.tsx`:47 | `DocumentPickerAsset` |
+| Membaca metadata (`mimeType`, `name`, `uri`) | `components/DesignUploader.tsx`:47–52 | validasi file gambar: `mimeType` diawali `image/` atau ekstensi gambar (PNG, JPG, WebP, GIF, BMP, HEIC, dll.) |
+| Membaca dimensi gambar | `components/DesignUploader.tsx`:55–57 | `Image.getSize(uri, (w,h)=>…)` lewat helper `getImageSize` (picker tidak memberi width/height) |
+| Tombol *Pilih File Desain* | `components/DesignUploader.tsx`:70 | `onPress={pick}` memicu `pick()` |
+| Import `expo-haptics` | `app/order-confirmation.tsx`:3 | `import * as Haptics from 'expo-haptics'` |
+| Haptics saat tombol ditekan | `app/order-confirmation.tsx`:122 | `Haptics.impactAsync(ImpactFeedbackStyle.Medium)` |
+| Haptics notifikasi sukses | `app/order-confirmation.tsx`:141 | `Haptics.notificationAsync(NotificationFeedbackType.Success)` |
+| Haptics notifikasi gagal | `app/order-confirmation.tsx`:147 | `Haptics.notificationAsync(NotificationFeedbackType.Error)` |
 
 ---
 
 ## 5. Cara kerja alur logika
 
-**Document Picker — tombol *Choose from File* (`components/DesignUploader.tsx`):**
+**Document Picker — tombol *Pilih File Desain* (`components/DesignUploader.tsx`):**
 ```
-tekan "Choose from File" → pick()
+tekan "Pilih File Desain" → pick()
  → setError('')
- → await DocumentPicker.getDocumentAsync({ type: ['image/png','image/jpeg'], copyToCacheDirectory: true })
+ → await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true, base64: false })
  → res.canceled ?  berhenti (tidak error)
                 : ambil a = res.assets[0]
-                  → validasi uri ada? format PNG/JPG?
-                  → Image.getSize(a.uri, (w,h) => onPicked(a.uri, w, h), () => error)
- → onPicked mengisi draft: designUri + designSize {w,h}
- → thumbnail design tampil
+                  → validasi uri ada? file gambar (mimeType image/* atau ekstensi gambar)?
+                  → await getImageSize(a.uri) → Image.getSize(uri, (w,h) => …, () => error)
+                  → onPicked(a.uri, w, h)  (atau pesan error jika gambar tidak bisa dibaca)
+ → onPicked mengisi draft sisi aktif: designs[side].designUri + designSize {w,h}
+ → thumbnail design tampil (sisi depan/belakang dipilih lewat SideToggle)
 ```
 
 **Haptics — tombol *Kirim Pesanan* (`app/order-confirmation.tsx`):**
@@ -114,8 +115,8 @@ Sesuai ketentuan tugas: hanya **satu** library Device Access dari modul yang dit
 
 Syarat: jalankan `npx expo start --go --clear`, scan QR dengan Expo Go.
 
-1. **Document Picker:** Beranda → **Mulai Design** → pilih baju & ukuran → **Lanjutkan** → halaman *Upload Design* → tekan **Choose from File** → pilih file PNG/JPG dari penyimpanan. Thumbnail design muncul, lalu tekan **Gunakan Design**.
-2. **Haptics:** lanjutkan ke *Customize Design* → **Konfirmasi Design** → isi Nama & Nomor WhatsApp → tekan **Kirim Pesanan**. Perangkat bergetar, lalu muncul halaman *Berhasil*.
+1. **Document Picker:** Beranda → **Mulai Design** → pilih baju & ukuran → **Lanjutkan** → halaman *Upload Design* → pilih sisi **DEPAN** atau **BELAKANG** → tekan **Pilih File Desain** → pilih file gambar (PNG, JPG, WebP, GIF, BMP, dll.) dari penyimpanan. Thumbnail design muncul, lalu tekan **Gunakan Design**.
+2. **Haptics:** lanjutkan ke *Atur Mockup* → **Konfirmasi Design** → isi Nama & Nomor WhatsApp → tekan **Kirim Pesanan**. Perangkat bergetar, lalu muncul halaman *Berhasil*.
 3. **Cek fitur lama:** *Inspirasi Kaos*, *Pesanan Saya*, *Bantuan*, *Admin* (Modul 1–3) tetap berjalan.
 
 ---
@@ -125,9 +126,10 @@ Syarat: jalankan `npx expo start --go --clear`, scan QR dengan Expo Go.
 | Pengujian | Hasil |
 |---|---|
 | `npx tsc --noEmit` | Lulus, 0 error |
-| `npx expo lint` (file yang diubah) | 0 error |
+| `npx expo lint` (seluruh proyek) | Lulus, 0 error / 0 warning |
 | `npx expo install expo-haptics` | Berhasil, versi SDK 58 (`~58.0.8`) |
 | Hapus paket device access tak terpakai | Berhasil (8 paket dihapus) |
+| Uji web (headless Chrome) | Upload PNG/JPG/WebP/GIF/BMP berhasil; file non-gambar & gambar rusak ditolak dengan pesan jelas |
 
 **Batasan pengujian yang perlu kamu tahu:**
 - **Belum diuji di ponsel sungguhan.** Document Picker hanya bisa dipastikan di perangkat/Expo Go; di web ia memakai file input browser.
@@ -142,10 +144,10 @@ Syarat: jalankan `npx expo start --go --clear`, scan QR dengan Expo Go.
 Kemampuan aplikasi memakai fitur perangkat (file, getaran) lewat API/library native. Di app ini: `expo-document-picker` (memilih file) dan `expo-haptics` (getaran).
 
 **2. Library Device Access dari modul apa yang dipakai, dan di mana?**
-`expo-document-picker`, dipakai di `components/DesignUploader.tsx` pada tombol **Choose from File** (baris 18 `getDocumentAsync`).
+`expo-document-picker`, dipakai di `components/DesignUploader.tsx` pada tombol **Pilih File Desain** (baris 38 `getDocumentAsync`).
 
 **3. Library Device Access tambahan apa yang dipakai, dan di mana?**
-`expo-haptics`, dipakai di `app/order-confirmation.tsx`: getar saat tombol **Kirim Pesanan** ditekan (baris 30), plus getar notifikasi sukses/gagal (baris 42, 46).
+`expo-haptics`, dipakai di `app/order-confirmation.tsx`: getar saat tombol **Kirim Pesanan** ditekan (baris 122), plus getar notifikasi sukses/gagal (baris 141, 147).
 
 **4. Kenapa document picker tidak butuh izin runtime?**
 Karena ia memakai UI bawaan sistem (iOS `UIDocumentPickerViewController`, Android Storage Access Framework) yang sudah mengatur akses file; pengguna memilih file secara eksplisit sehingga tidak perlu prompt izin manual.
@@ -160,7 +162,7 @@ Karena `getDocumentAsync` mendukung `multiple: true`. Di sini `multiple: false` 
 `name`, `size?`, `mimeType?`, `uri`, dan `lastModified`. Tidak ada `width`/`height` — karena itu dipakai `Image.getSize`.
 
 **8. Kenapa memakai `Image.getSize`?**
-Document picker tidak memberi dimensi gambar, sedangkan mockup butuh `designSize` (rasio) agar desain proporsional. `Image.getSize(uri, (w,h)=>…)` membaca ukuran file secara asynchronous (baris 30–34).
+Document picker tidak memberi dimensi gambar, sedangkan mockup butuh `designSize` (rasio) agar desain proporsional. `Image.getSize(uri, (w,h)=>…)` membaca ukuran file secara asynchronous (helper `getImageSize`, baris 55–57).
 
 **9. Apa beda `impactAsync` dan `notificationAsync` di haptics?**
 `impactAsync` = getar singkat untuk sentuhan (dipakai saat tombol ditekan). `notificationAsync` = pola getar khusus notifikasi (Success/Error) untuk menandai hasil aksi.
@@ -180,14 +182,14 @@ Tidak. Haptic dipanggil tanpa `await` (fire-and-forget) di awal `submit()`, sehi
 
 | Permintaan | Yang diubah |
 |---|---|
-| Ubah teks tombol | `title="Choose from File"` di `components/DesignUploader.tsx`:41 |
-| Izinkan semua tipe file | ganti `type: [...]` menjadi `'*/*'` di `components/DesignUploader.tsx`:19 |
+| Ubah teks tombol | teks `'Pilih File Desain'` / `'Ganti File Desain'` di `components/DesignUploader.tsx` (`dropTitle`) |
+| Izinkan semua tipe file | ganti `type: 'image/*'` menjadi `'*/*'` di `components/DesignUploader.tsx`:39 |
 | Izinkan pilih banyak file | `multiple: true`, lalu iterasi `res.assets` |
-| Ganti jenis getar saat tekan | `Haptics.ImpactFeedbackStyle.Light` / `Heavy` di `app/order-confirmation.tsx`:30 |
-| Hapus getar sukses | hapus baris `notificationAsync(Success)` di `app/order-confirmation.tsx`:42 |
+| Ganti jenis getar saat tekan | `Haptics.ImpactFeedbackStyle.Light` / `Heavy` di `app/order-confirmation.tsx`:122 |
+| Hapus getar sukses | hapus baris `notificationAsync(Success)` di `app/order-confirmation.tsx`:141 |
 | Tambah getar saat tambah/kurangi quantity | panggil `Haptics.selectionAsync()` di handler `−`/`+` |
 | Ganti library tambahan | ganti `expo-haptics` dengan mis. `expo-battery`, `expo-clipboard`, `expo-sensors` |
-| Kembalikan thumbnail lebih kecil | ubah `width/height` `Image` di `components/DesignUploader.tsx`:45 |
+| Kembalikan thumbnail lebih kecil | ubah `width/height` pada style `previewImg`/`previewBox` (112×112) di `components/DesignUploader.tsx` |
 
 ---
 

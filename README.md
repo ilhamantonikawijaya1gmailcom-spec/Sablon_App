@@ -1,0 +1,77 @@
+# Rill Sablon
+
+Aplikasi mobile Expo (React Native + expo-router) untuk memesan kaos sablon: pilih model, warna, dan ukuran kaos, upload desain (sisi depan saja, belakang saja, atau keduanya), atur mockup, lalu kirim pesanan. Dilengkapi referensi desain dari Flickr, riwayat pesanan yang tersimpan permanen, notifikasi lokal/push dan pengingat pengambilan, autentikasi Supabase, serta panel admin dengan kontrol akses berbasis peran (RBAC).
+
+## Pemetaan Materi (Modul 1–6)
+
+| Modul | Implementasi di proyek |
+|---|---|
+| 1 – Basic Syntax & UI | Custom function (`findTemplate`, `getDesignRect`, `clampPosition`, `getUserRole`, dll.), loops (`map`/`filter`), Type & Array of Object (`types/`, `data/shirtTemplates.ts`), inline & external styles (`utils/theme.ts`, `StyleSheet.create`). |
+| 2 – State, Hooks, Navigation | `useState`, `useEffect`, `useMemo`, `useCallback`, `useRef`, `useContext`; `router.push()`, `router.back()`, `router.replace()`, `router.dismissTo()`, `<Link>`, `useLocalSearchParams`; `app/_layout.tsx` dengan `<Stack.Screen>`. |
+| 3 – Async & API Call | `services/productService.ts` mengambil feed eksternal Flickr lalu memetakannya ke object `ShirtProduct` (interface/type di `types/product.ts`); async function custom (`getShirts`, `getShirtById`) dan bawaan (`fetch`); `services/api.ts` memakai Promise constructor dengan `resolve()`/`reject()` serta `.then()`/`.catch()`/`.finally()`. Di web memakai JSONP karena feed tidak mengirim header CORS. |
+| 4 – Local & Cloud Storage | Pesanan, favorit, dan pengingat disimpan permanen di AsyncStorage (`services/orderStorage.ts`, `favoriteService.ts`, `notificationStorage.ts`) sehingga tetap ada setelah aplikasi ditutup; sesi login & token push disimpan di Supabase (cloud) dengan adapter SecureStore/localStorage (`lib/supabase.ts`). |
+| 5 – Device Access | `expo-document-picker` untuk memilih file desain (`components/DesignUploader.tsx`, semua format `image/*`) dan `expo-haptics` untuk umpan balik getar (`app/order-confirmation.tsx`). Dokumentasi alur logika 7 halaman: `DOKUMENTASI_MODUL5.pdf` (sumber: `DOKUMENTASI_MODUL5.md`). |
+| 6 – Push Notifications | `expo-notifications` (`lib/notificationService.ts`): notifikasi lokal (pesanan baru, perubahan status, pengingat harian pengambilan), registrasi token push Expo + sinkron ke akun Supabase, dan pengiriman push jarak jauh via Expo Push Service (`services/orderNotifications.ts`). |
+| Autentikasi & Role | Login/daftar dengan Supabase Auth (`app/(auth)/login.tsx`, `context/AuthContext.tsx`); redirect otomatis sebelum login (`app/_layout.tsx`); RBAC: role `admin` vs `customer` (`lib/roles.ts`) membatasi menu & halaman Admin (`app/admin.tsx`, `app/akun.tsx`). |
+
+## Menjalankan
+
+```bash
+npm install
+npx expo start          # Expo Go / development
+npx expo start --web    # pratinjau web
+```
+
+Buat file `.env` di root proyek (tidak ikut di-commit):
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
+```
+
+## Akun & Role (RBAC)
+
+- **Pelanggan (default)** – daftar lewat aplikasi; `user_metadata.role` otomatis diisi `customer`. Hanya melihat menu Pelanggan; halaman `/admin` menampilkan "Akses ditolak".
+- **Admin** – buka Supabase Dashboard → Authentication → Users → pilih user → Edit user → **User Metadata** (atau App Metadata): `{ "role": "admin" }`. Setelah login ulang, menu **Admin** muncul di layar Akun dan status pesanan bisa diubah (Diterima → Design Dicek → Proses Sablon → Selesai). `app_metadata.role` diprioritaskan bila keduanya diisi.
+
+## Build APK (EAS)
+
+`eas.json` sudah menyediakan profil `preview` yang menghasilkan APK standalone.
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview
+# atau: npm run build:apk
+```
+
+- `android.package`: `com.ilhamantonika.sablonapp`; EAS `projectId` dan `owner` ada di `app.json`.
+- Nama aplikasi di perangkat: **Rill Sablon**; ikon peluncur kustom (adaptif + monokrom), splash, dan favicon ada di `assets/`; aset brand lengkap (logo horizontal gelap/terang, SVG) ada di `assets/brand/`.
+- Push notification jarak jauh (FCM) membutuhkan build preview/development ini — Expo Go tidak mendukung push jarak jauh sejak SDK 53. Notifikasi lokal tetap berfungsi di Expo Go.
+
+## Pemeriksaan
+
+```bash
+npx tsc --noEmit    # typecheck
+npm run lint        # eslint (expo lint)
+```
+
+## Struktur Folder
+
+```
+app/            Rute expo-router (layar & layout)
+components/     Komponen UI (Screen, MockupViewer, DesignUploader, SideToggle, dll.)
+context/        AuthContext (Supabase) & DraftContext (draft desain per sisi)
+data/           Warna & template kaos, topik bantuan
+lib/            Supabase client, notificationService, roles (RBAC)
+services/       API produk (Flickr), penyimpanan pesanan/favorit/pengingat, notifikasi pesanan
+types/          Tipe & interface (Order, ShirtTemplate, ShirtProduct, ApiResponse)
+utils/          Tema (warna, font, spacing), perhitungan mockup
+assets/         Ikon aplikasi, render kaos (depan/belakang), video & poster showcase
+DOKUMENTASI_MODUL5.pdf   Dokumen alur logika Modul 5 (7 halaman)
+```
+
+## Kredit Aset
+
+- Video showcase warna kaos dibuat dari model 3D **"T-shirt" by Tabbuso** di Sketchfab: https://sketchfab.com/3d-models/tshirt-5a21282b2e454d1696547148f617d3d0 — dilisensikan di bawah **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/).
+- Render kaos depan/belakang untuk aplikasi ini dibuat dari mesh tersebut.
+- Referensi desain diambil dari Flickr public feed (tag: `tshirtgraphic`, `tshirtart`, `tshirtdesign`).

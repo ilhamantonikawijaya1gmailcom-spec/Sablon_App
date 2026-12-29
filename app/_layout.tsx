@@ -1,10 +1,18 @@
-import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono/400Regular';
+import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Medium';
+import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { DraftProvider } from '@/context/DraftContext';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { DraftProvider } from '@/context/DraftContext';
 import { publishReceived, routeToNotificationScreen } from '@/lib/notificationService';
 import { C } from '@/utils/theme';
 
@@ -32,7 +40,6 @@ function RootLayoutNav() {
     }
   }, [user, isLoading, segments, router]);
 
-  // Penerima notifikasi (foreground) + respons ketukan (app hidup: foreground/background).
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const receivedSub = Notifications.addNotificationReceivedListener(publishReceived);
@@ -53,7 +60,6 @@ function RootLayoutNav() {
     };
   }, [router]);
 
-  // Perutean setelah sesi siap: payload tertunda (tap saat belum login) atau cold start (app mati).
   useEffect(() => {
     if (Platform.OS === 'web' || isLoading || !user) return;
     if (pendingPayload.current) {
@@ -73,38 +79,38 @@ function RootLayoutNav() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.bg }}>
-        <ActivityIndicator size="large" color="#fff" />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.paper }}>
+        <ActivityIndicator size="large" color={C.ink} />
       </View>
     );
   }
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerTintColor: '#fff',
-          headerStyle: { backgroundColor: C.bg },
-          contentStyle: { backgroundColor: C.bg },
+          headerShown: false,
+          contentStyle: { backgroundColor: C.paper },
         }}
       >
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="shirt-selection" options={{ title: 'Pilih Baju' }} />
-        <Stack.Screen name="upload-design" options={{ title: 'Upload Design' }} />
-        <Stack.Screen name="mockup-editor" options={{ title: 'Customize Design' }} />
-        <Stack.Screen name="order-confirmation" options={{ title: 'Konfirmasi Pesanan' }} />
+        <Stack.Screen name="shirt-selection" options={{ headerShown: false }} />
+        <Stack.Screen name="upload-design" options={{ headerShown: false }} />
+        <Stack.Screen name="mockup-editor" options={{ headerShown: false }} />
+        <Stack.Screen name="order-confirmation" options={{ headerShown: false }} />
         <Stack.Screen
           name="order-success"
-          options={{ title: 'Berhasil', headerBackVisible: false, gestureEnabled: false }}
+          options={{ headerShown: false, headerBackVisible: false, gestureEnabled: false }}
         />
-        <Stack.Screen name="orders/index" options={{ title: 'Pesanan Saya' }} />
-        <Stack.Screen name="orders/[id]" options={{ title: 'Detail Pesanan' }} />
-        <Stack.Screen name="admin" options={{ title: 'Admin' }} />
-        <Stack.Screen name="notifications" options={{ title: 'Pengaturan Notifikasi' }} />
-        <Stack.Screen name="inspirasi/index" options={{ title: 'Inspirasi Kaos' }} />
-        <Stack.Screen name="inspirasi/[id]" options={{ title: 'Detail Inspirasi' }} />
+        <Stack.Screen name="orders/index" options={{ headerShown: false }} />
+        <Stack.Screen name="orders/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="admin" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="inspirasi/index" options={{ headerShown: false }} />
+        <Stack.Screen name="inspirasi/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="akun" options={{ headerShown: false }} />
         {/* Route group (info) tidak muncul di URL: tetap /bantuan. Dibuka sebagai modal, header diatur layout bantuan sendiri. */}
         <Stack.Screen name="(info)/bantuan" options={{ presentation: 'modal', headerShown: false }} />
       </Stack>
@@ -114,6 +120,24 @@ function RootLayoutNav() {
 
 // Root layout: dibungkus AuthProvider & DraftProvider lalu semua halaman dikelola oleh <Stack>.
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    InstrumentSerif_400Regular,
+    InstrumentSerif_400Regular_Italic,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    JetBrainsMono_400Regular,
+    JetBrainsMono_500Medium,
+  });
+
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.paper }}>
+        <ActivityIndicator size="large" color={C.ink} />
+      </View>
+    );
+  }
+
   return (
     <AuthProvider>
       <DraftProvider>

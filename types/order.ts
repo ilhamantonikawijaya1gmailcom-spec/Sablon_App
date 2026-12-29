@@ -1,4 +1,4 @@
-import { ShirtColor, ShirtType, Size } from './shirt';
+import { DesignSide, ShirtColor, ShirtType, Size } from './shirt';
 export type OrderStatus = 'received' | 'design_checked' | 'printing' | 'completed';
 export const STATUS_FLOW: OrderStatus[] = ['received', 'design_checked', 'printing', 'completed'];
 export const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -6,6 +6,11 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   design_checked: 'Design Dicek',
   printing: 'Proses Sablon',
   completed: 'Selesai',
+};
+// Data desain + posisi mockup untuk satu sisi kaos pada pesanan.
+export type OrderSideDesign = {
+  designImage: string;
+  x: number; y: number; scale: number; designWidth: number; designHeight: number;
 };
 export type Order = {
   id: string;
@@ -18,9 +23,11 @@ export type Order = {
   shirtType: ShirtType;
   size: Size;
   quantity: number;
-  designImage: string;
+  designImage: string; // sisi utama (depan jika ada, kalau tidak belakang) — dipertahankan untuk kompatibilitas
   // x,y = offset desain dari tengah print area (fraksi 0-1 dari lebar/tinggi print area)
   mockupData: { templateId: string; x: number; y: number; scale: number; designWidth: number; designHeight: number };
+  designSide?: DesignSide; // sisi utama pesanan (pesanan lama belum punya field ini)
+  designs?: Partial<Record<DesignSide, OrderSideDesign>>; // desain per sisi: depan, belakang, atau keduanya
   status: OrderStatus;
   createdAt: string;
 };
