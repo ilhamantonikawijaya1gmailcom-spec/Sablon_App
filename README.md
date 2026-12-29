@@ -38,11 +38,20 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 
 `eas.json` sudah menyediakan profil `preview` yang menghasilkan APK standalone.
 
+**Penting:** file `.env` tidak ikut ter-upload ke EAS (masuk `.gitignore`), jadi environment variable harus didaftarkan di EAS untuk tiap environment (`preview`, `production`, `development`):
+
+```bash
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://<project-ref>.supabase.co --environment preview --visibility plaintext
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon-key> --environment preview --visibility plaintext
+```
+
 ```bash
 npx eas-cli@latest login
 npx eas-cli@latest build -p android --profile preview
 # atau: npm run build:apk
 ```
+
+Tanpa env tersebut, APK akan menampilkan layar "Konfigurasi belum lengkap" (bukan crash) karena `lib/supabase.ts` memakai placeholder saat env kosong.
 
 - `android.package`: `com.ilhamantonika.sablonapp`; EAS `projectId` dan `owner` ada di `app.json`.
 - Nama aplikasi di perangkat: **Rill Sablon**; ikon peluncur kustom (adaptif + monokrom), splash, dan favicon ada di `assets/`; aset brand lengkap (logo horizontal gelap/terang, SVG) ada di `assets/brand/`.

@@ -25,8 +25,15 @@ const ExpoSecureStoreAdapter = {
   },
 };
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
+const rawUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim();
+const rawKey = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '').trim();
+
+// Jika env belum diatur (mis. lupa set di EAS Build), aplikasi tidak langsung crash saat start:
+// client memakai placeholder dan app/_layout.tsx menampilkan layar "Konfigurasi belum lengkap".
+export const isSupabaseConfigured = rawUrl.length > 0 && rawKey.length > 0;
+
+const supabaseUrl = isSupabaseConfigured ? rawUrl : 'https://placeholder.supabase.co';
+const supabaseAnonKey = isSupabaseConfigured ? rawKey : 'placeholder-anon-key';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {

@@ -10,11 +10,12 @@ import * as Notifications from 'expo-notifications';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { DraftProvider } from '@/context/DraftContext';
 import { publishReceived, routeToNotificationScreen } from '@/lib/notificationService';
-import { C } from '@/utils/theme';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { C, F } from '@/utils/theme';
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
@@ -134,6 +135,23 @@ export default function RootLayout() {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.paper }}>
         <ActivityIndicator size="large" color={C.ink} />
+      </View>
+    );
+  }
+
+  // Build APK tanpa environment variable Supabase (mis. lupa set di EAS) tidak boleh crash diam-diam:
+  // tampilkan pesan yang jelas supaya konfigurasi bisa diperbaiki lalu build ulang.
+  if (!isSupabaseConfigured) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: C.paper }}>
+        <StatusBar style="dark" />
+        <Text style={{ fontFamily: F.semibold, fontSize: 20, color: C.ink, marginBottom: 8 }}>
+          Konfigurasi belum lengkap
+        </Text>
+        <Text style={{ fontFamily: F.body, fontSize: 14, lineHeight: 21, color: C.muted }}>
+          EXPO_PUBLIC_SUPABASE_URL dan EXPO_PUBLIC_SUPABASE_ANON_KEY belum diatur. Isi di file .env untuk
+          mode development, atau atur di EAS environment variables untuk build APK, lalu build ulang.
+        </Text>
       </View>
     );
   }
